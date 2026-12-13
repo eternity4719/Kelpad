@@ -86,6 +86,7 @@ diff、提交详情、搜索结果这类看一眼就走的东西都在弹窗里,
 
 **🪶 轻**
 - 一个 exe,免安装;用系统自带的 WebView2,不打包浏览器内核
+- 界面、代码、终端的字体字号各自能调
 
 </td>
   </tr>
@@ -150,6 +151,7 @@ flowchart LR
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> | 全项目搜索 |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>G</kbd> | 打开 / 收起 Git 面板 |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> | 新开一个终端 |
+| <kbd>Ctrl</kbd> + <kbd>,</kbd> | 设置(字体、字号) |
 | <kbd>Ctrl</kbd> + <kbd>W</kbd> | 关闭当前看的文件(焦点不在终端时) |
 | <kbd>Ctrl</kbd> + <kbd>F</kbd> | 在代码里搜索 |
 | <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | 在提交信息框里:提交 |
@@ -161,7 +163,10 @@ flowchart LR
 
 ## ⚙️ 设置
 
-状态栏最右边的齿轮用记事本打开 `settings.json`,保存即生效:
+状态栏最右边的齿轮(或 <kbd>Ctrl</kbd>+<kbd>,</kbd>)打开设置:**界面、代码、终端三处的字体和字号分开设**,
+字体框会提示本机装了的字体,改了立刻生效、自动保存。界面字号会把整个界面一起放大缩小,不会挤。
+
+不常改的在 `settings.json` 里手写(设置弹窗里有按钮用记事本打开),保存即生效:
 
 ```jsonc
 {

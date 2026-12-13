@@ -32,13 +32,16 @@ npx tauri build --no-bundle    # 发布版 exe,在 src-tauri/target/release/Kelp
   状态经 `lsp-status`。服务端发来的请求一律要回(不回有的服务会卡住)。重启后 key 不变,界面按 `pid` 分新旧进程。
 - `proc.rs`:起子进程一律 `hidden()`(不弹黑框、`.cmd` 经 cmd.exe);启动时 `contain_children()` 把自己放进
   「句柄关了就杀全部」的作业对象,崩溃或被强杀时语言服务也跟着走;要留下来的(记事本)用 `spawn_detached`。
-- `settings.rs`:`%APPDATA%\com.kelpad.app\settings.json`,每次现读。
+- `settings.rs`:`%APPDATA%\com.kelpad.app\settings.json`,每次现读。字体字号存在里面的 `appearance`,
+  界面保存时只改这一项、别的内容原样留着;`list_fonts` 读注册表 Fonts 键列出本机字体。
 - `store.rs`:界面状态整份 JSON 存 `state.json`,格式由前端 `lib/state.ts` 定。
 
 前端 `app/src/`:
 - `App.tsx`:布局、弹窗(`ModalState` 一个联合类型,同时只开一个)、快捷键;所有项目的终端组件一直挂着,只按当前项目和标签显示。
 - `hooks/`:`useGitStatus`(每 3 秒查 status、算目录树标记)、`useLsp`(报错和服务状态)、`useTerminals`(标签、分屏)、`useToasts`。
 - `components/git/`:Git 面板、`DiffView`(并排 / 内联,一边缺失自动内联)、`DiffModal`、`CommitModal`、`BranchModal`、`HistoryList`。
+- `lib/appearance.ts`:字体字号。界面字号用 WebView 整页缩放(`setZoom`,按钮间距一起放大);
+  代码字号写 CSS 变量 `--code-size`、终端字号给 xterm,两者都除以缩放倍数,设多大看到就是多大。改了发 `kelpad-appearance` 事件,代码区和终端重新量尺寸。
 - `lib/graph.ts`:提交历史分支线的车道算法。`lib/phrases.ts`:CodeMirror 自带文字的中文。
 - `lib/languages.ts`:扩展名 → 高亮;没有 Lezer 语法的用 `@codemirror/legacy-modes`。
 
@@ -52,8 +55,11 @@ npx tauri build --no-bundle    # 发布版 exe,在 src-tauri/target/release/Kelp
 - 语言服务的标准错误要一直读走(不读缓冲区满了会卡住),退出码非 0 时把最后几行带进状态:
   2026-12-13 kotlin-lsp 的预览版过期了,只会「退出代码 7」,看 stderr 才知道是 `This build of kotlin-server has expired`。
 - 测试时强杀 Kelpad(Stop-Process)不走正常退出,没有作业对象时语言服务会变成孤儿进程;现在有作业对象兜底,测完照样核对一遍。
-- 截图测试:`kp.ps1` 这类脚本用 DwmGetWindowAttribute 取窗口位置、CopyFromScreen 截图、剪贴板粘贴输入;
+- 截图测试:`kp.ps1` 这类脚本用 DwmGetWindowAttribute 取窗口位置、剪贴板粘贴输入;
   给 README 截图别带出私有项目名、邮箱(git log 默认格式带邮箱)。
+  **发按键、点击之前必须确认 Kelpad 在最前面**(GetForegroundWindow),用户在用别的窗口时系统不让抢前台,
+  点击会落到用户的窗口上(2026-12-13 点到了用户开着的网页);截图用 PrintWindow 只抓 Kelpad 自己,别用 CopyFromScreen 拍屏幕。
+  脚本里有中文要存成带 BOM 的 UTF-8,不然 PowerShell 5.1 解析失败。
 
 ## 发版
 

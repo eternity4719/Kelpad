@@ -41,6 +41,9 @@ pub fn run() {
             pty::pty_resize,
             pty::pty_kill,
             settings::open_settings,
+            settings::get_appearance,
+            settings::save_appearance,
+            settings::list_fonts,
             store::load_state,
             store::save_state,
         ])

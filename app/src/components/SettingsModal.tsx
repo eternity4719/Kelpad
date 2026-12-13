@@ -1,0 +1,132 @@
+// 设置弹窗:界面、代码、终端三处的字体和字号。改了立刻生效,停手半秒自动保存;
+// Git、语言服务这些不常改的还是手写 settings.json,这里留个按钮用记事本打开
+import { useEffect, useRef, useState } from "react";
+import { FileJson, Minus, Plus, RotateCcw } from "lucide-react";
+import { applyAppearance, DEFAULTS, EMPTY, LIMITS, listFonts, saveAppearance, type Appearance } from "../lib/appearance";
+import { openSettings } from "../lib/lsp";
+import { Modal } from "./Modal";
+
+type Props = {
+  initial: Appearance;
+  onChange: (a: Appearance) => void;
+  onError: (title: string, detail: string) => void;
+  onClose: () => void;
+};
+
+type Row = {
+  label: string;
+  hint: string;
+  fontKey: "uiFont" | "codeFont" | "termFont";
+  sizeKey: "uiSize" | "codeSize" | "termSize";
+  defaultFont: string;
+  defaultSize: number;
+  limits: readonly [number, number];
+  mono: boolean;
+};
+
+const ROWS: Row[] = [
+  { label: "界面", hint: "按钮、目录树、标签、弹窗;字号会把整个界面一起放大缩小", fontKey: "uiFont", sizeKey: "uiSize", defaultFont: "Segoe UI", defaultSize: DEFAULTS.uiSize, limits: LIMITS.ui, mono: false },
+  { label: "代码", hint: "看代码和 diff", fontKey: "codeFont", sizeKey: "codeSize", defaultFont: "Cascadia Mono", defaultSize: DEFAULTS.codeSize, limits: LIMITS.code, mono: true },
+  { label: "终端", hint: "建议用等宽字体,不然字会对不齐", fontKey: "termFont", sizeKey: "termSize", defaultFont: "Cascadia Mono", defaultSize: DEFAULTS.termSize, limits: LIMITS.term, mono: true },
+];
+
+const SAMPLE = "Kelpad 预览 0123456789 {}[]()=> 中文字形";
+
+export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
+  const [a, setA] = useState<Appearance>(initial);
+  const [fonts, setFonts] = useState<string[]>([]);
+  const timer = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    void listFonts().then(setFonts);
+  }, []);
+
+  const update = (next: Appearance) => {
+    setA(next);
+    applyAppearance(next);
+    onChange(next);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      saveAppearance(next).catch((e) => onError("保存设置失败", String(e)));
+    }, 500);
+  };
+
+  const setSize = (row: Row, value: number) => {
+    if (Number.isNaN(value)) return;
+    const [lo, hi] = row.limits;
+    const v = Math.min(hi, Math.max(lo, Math.round(value)));
+    update({ ...a, [row.sizeKey]: v === row.defaultSize ? null : v });
+  };
+
+  const actions = (
+    <>
+      <button className="ghost-btn small" onClick={() => update(EMPTY)}>
+        <RotateCcw size={13} /> 恢复默认
+      </button>
+      <button className="ghost-btn small" onClick={() => void openSettings()} title="Git 远端参数、语言服务这些在 settings.json 里手写">
+        <FileJson size={14} /> 编辑 settings.json
+      </button>
+    </>
+  );
+
+  return (
+    <Modal title="设置" onClose={onClose} width="720px" height="auto" actions={actions}>
+      <div className="settings">
+        <datalist id="kelpad-fonts">
+          {fonts.map((f) => (
+            <option key={f} value={f} />
+          ))}
+        </datalist>
+        {ROWS.map((row) => {
+          const font = a[row.fontKey];
+          const size = a[row.sizeKey] ?? row.defaultSize;
+          return (
+            <div key={row.label} className="setting-row">
+              <div className="setting-label">
+                <b>{row.label}</b>
+                <span className="dim small">{row.hint}</span>
+              </div>
+              <div className="setting-controls">
+                <input
+                  className="picker-input font-input"
+                  list="kelpad-fonts"
+                  placeholder={`默认(${row.defaultFont})`}
+                  value={font ?? ""}
+                  onChange={(e) => update({ ...a, [row.fontKey]: e.target.value || null })}
+                />
+                <div className="size-input">
+                  <button className="icon-btn" title="小一号" onClick={() => setSize(row, size - 1)}>
+                    <Minus size={14} />
+                  </button>
+                  <input
+                    type="number"
+                    min={row.limits[0]}
+                    max={row.limits[1]}
+                    value={size}
+                    onChange={(e) => setSize(row, Number(e.target.value))}
+                  />
+                  <button className="icon-btn" title="大一号" onClick={() => setSize(row, size + 1)}>
+                    <Plus size={14} />
+                  </button>
+                </div>
+              </div>
+              <div
+                className="font-preview"
+                style={{
+                  fontFamily: font ? `"${font}", ${row.mono ? "monospace" : "sans-serif"}` : row.mono ? "var(--font-code)" : "var(--font-ui)",
+                  // 整页按界面字号缩放过,预览要除回去,才和实际看到的一样大
+                  fontSize: `${size / ((a.uiSize ?? DEFAULTS.uiSize) / DEFAULTS.uiSize)}px`,
+                }}
+              >
+                {SAMPLE}
+              </div>
+            </div>
+          );
+        })}
+        <p className="dim small settings-tip">
+          字体框里可以从本机装的字体里挑,也可以直接输入名字;没装的字体会退回默认。改完立刻生效,自动保存。
+        </p>
+      </div>
+    </Modal>
+  );
+}

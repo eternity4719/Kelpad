@@ -28,7 +28,8 @@ encoding_rs = "0.8"
 ignore = "0.4"
 regex = "1"
 # 把自己放进作业对象:Kelpad 不管怎么退出(包括崩溃、被强杀),起的语言服务都跟着结束
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_JobObjects", "Win32_System_Threading"] }
+# 另外读注册表列出本机字体(设置里的字体框提示)
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_JobObjects", "Win32_System_Registry", "Win32_System_Threading"] }
 
 [profile.release]
 lto = true

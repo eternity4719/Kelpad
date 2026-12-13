@@ -72,7 +72,7 @@ export function StatusBar(p: Props) {
           <GitCompareArrows size={12} />
           {changes > 0 ? changes : ""}
         </button>
-        <button className="status-item" onClick={p.onSettings} title="设置(用记事本打开 settings.json)">
+        <button className="status-item" onClick={p.onSettings} title="设置:字体、字号 (Ctrl+,)">
           <Settings size={12} />
         </button>
       </div>

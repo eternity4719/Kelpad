@@ -10,6 +10,7 @@ import { editorTheme } from "../lib/editorTheme";
 import { languageFor } from "../lib/languages";
 import { lspChange, lspClose, lspOpen, severityName, type LspDiagnostic } from "../lib/lsp";
 import { zhPhrases } from "../lib/phrases";
+import { APPEARANCE_EVENT } from "../lib/appearance";
 
 export type FileInfo = { language: string; encoding: string; lines: number };
 export type Jump = { line: number; col: number; nonce: number };
@@ -137,7 +138,15 @@ export function CodeView({ root, path, name, visible, diagnostics, jump, lspEpoc
     }
   }, [content]);
 
-  useEffect(() => () => view.current?.destroy(), []);
+  useEffect(() => {
+    // 设置里改了代码字体字号:重新量行高
+    const remeasure = () => view.current?.requestMeasure();
+    window.addEventListener(APPEARANCE_EVENT, remeasure);
+    return () => {
+      window.removeEventListener(APPEARANCE_EVENT, remeasure);
+      view.current?.destroy();
+    };
+  }, []);
 
   // 报错波浪线:内容一换就按新内容重新摆一遍
   useEffect(() => {

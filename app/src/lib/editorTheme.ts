@@ -26,7 +26,8 @@ const c = {
 const theme = EditorView.theme(
   {
     "&": { color: c.text, backgroundColor: c.bg, height: "100%" },
-    ".cm-scroller": { fontFamily: "var(--font-code)", fontSize: "14px", lineHeight: "1.6" },
+    // 字号由设置决定(lib/appearance.ts 写这个变量)
+    ".cm-scroller": { fontFamily: "var(--font-code)", fontSize: "var(--code-size, 14px)", lineHeight: "1.6" },
     ".cm-content": { caretColor: c.cursor, padding: "8px 0" },
     ".cm-cursor, .cm-dropCursor": { borderLeftColor: c.cursor },
     "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection":

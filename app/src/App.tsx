@@ -8,6 +8,8 @@ import { baseName, listShells, relativePath, type ShellInfo } from "./lib/api";
 import { absPath, gitDiscard, gitStage, gitUnstage, type Change } from "./lib/git";
 import { lspStopRoot, openSettings, pathKey } from "./lib/lsp";
 import { emptyView, persistSoon, readPersisted, type Persisted, type ProjectView } from "./lib/state";
+import { applyAppearance, EMPTY as EMPTY_APPEARANCE, loadAppearance, type Appearance } from "./lib/appearance";
+import { SettingsModal } from "./components/SettingsModal";
 import { useGitStatus } from "./hooks/useGitStatus";
 import { useLsp } from "./hooks/useLsp";
 import { slotOf, useTerminals } from "./hooks/useTerminals";
@@ -39,6 +41,7 @@ type ModalState =
   | { kind: "search" }
   | { kind: "problems" }
   | { kind: "lsp" }
+  | { kind: "settings" }
   | { kind: "confirm"; title: string; message: React.ReactNode; confirmText: string; onConfirm: () => void }
   | null;
 
@@ -50,12 +53,17 @@ export function App() {
   const [fileInfo, setFileInfo] = useState<FileInfo | null>(null);
   const [modal, setModal] = useState<ModalState>(null);
   const [jump, setJump] = useState<{ path: string; jump: Jump } | null>(null);
+  const [appearance, setAppearance] = useState<Appearance>(EMPTY_APPEARANCE);
   const centerRef = useRef<HTMLDivElement>(null);
   const dragBase = useRef(0);
 
   useEffect(() => {
     void readPersisted().then(setSt);
     void listShells().then(setShells);
+    void loadAppearance().then((a) => {
+      applyAppearance(a);
+      setAppearance(a);
+    });
   }, []);
 
   useEffect(() => {
@@ -257,6 +265,11 @@ export function App() {
         update((s) => ({ ...s, gitOpen: !s.gitOpen }));
         return;
       }
+      if (e.ctrlKey && !e.shiftKey && key === ",") {
+        take();
+        setModal({ kind: "settings" });
+        return;
+      }
       if (e.ctrlKey && !e.shiftKey && key === "p" && project) {
         take();
         setModal({ kind: "quickOpen" });
@@ -416,7 +429,7 @@ export function App() {
         onProblems={() => setModal({ kind: "problems" })}
         onServers={() => setModal({ kind: "lsp" })}
         onToggleGit={() => update((s) => ({ ...s, gitOpen: !s.gitOpen }))}
-        onSettings={() => void openSettings()}
+        onSettings={() => setModal({ kind: "settings" })}
       />
 
       {project && modal?.kind === "diff" && (
@@ -479,6 +492,9 @@ export function App() {
           onSettings={() => void openSettings()}
           onClose={closeModal}
         />
+      )}
+      {modal?.kind === "settings" && (
+        <SettingsModal initial={appearance} onChange={setAppearance} onError={toastError} onClose={closeModal} />
       )}
       {modal?.kind === "confirm" && (
         <Confirm

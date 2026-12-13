@@ -1,0 +1,54 @@
+// 字体、字号:存在 settings.json 的 appearance,改了立刻生效。
+// 界面字号用整页缩放(所有按钮、间距一起放大,不会挤);代码和终端的字号再除以缩放倍数,保持设的就是看到的
+import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+
+export type Appearance = {
+  uiFont: string | null;
+  uiSize: number | null;
+  codeFont: string | null;
+  codeSize: number | null;
+  termFont: string | null;
+  termSize: number | null;
+};
+
+export const DEFAULTS = { uiSize: 13, codeSize: 14, termSize: 14 };
+export const LIMITS = { ui: [10, 22], code: [9, 32], term: [9, 32] } as const;
+
+/** 首选字体后面接的兜底:中文落到雅黑 */
+const UI_STACK = `"Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`;
+const CODE_STACK = `"Cascadia Mono", Consolas, "Microsoft YaHei", monospace`;
+
+export const EMPTY: Appearance = { uiFont: null, uiSize: null, codeFont: null, codeSize: null, termFont: null, termSize: null };
+
+const stack = (font: string | null, fallback: string) => (font?.trim() ? `"${font.trim().replace(/"/g, "")}", ${fallback}` : fallback);
+
+let current: Appearance = EMPTY;
+
+const zoomOf = (a: Appearance) => (a.uiSize ?? DEFAULTS.uiSize) / DEFAULTS.uiSize;
+
+/** 终端用的字体和字号(xterm 用 Canvas 画字,读不了 CSS 变量,要直接给) */
+export function terminalFont(): { family: string; size: number } {
+  return {
+    family: stack(current.termFont, CODE_STACK),
+    size: (current.termSize ?? DEFAULTS.termSize) / zoomOf(current),
+  };
+}
+
+export const APPEARANCE_EVENT = "kelpad-appearance";
+
+export function applyAppearance(a: Appearance) {
+  current = a;
+  const zoom = zoomOf(a);
+  const root = document.documentElement.style;
+  root.setProperty("--font-ui", stack(a.uiFont, UI_STACK));
+  root.setProperty("--font-code", stack(a.codeFont, CODE_STACK));
+  root.setProperty("--code-size", `${(a.codeSize ?? DEFAULTS.codeSize) / zoom}px`);
+  void getCurrentWebview().setZoom(zoom);
+  // 代码区、终端要重新量尺寸
+  window.dispatchEvent(new Event(APPEARANCE_EVENT));
+}
+
+export const loadAppearance = () => invoke<Appearance>("get_appearance");
+export const saveAppearance = (appearance: Appearance) => invoke<void>("save_appearance", { appearance });
+export const listFonts = () => invoke<string[]>("list_fonts");

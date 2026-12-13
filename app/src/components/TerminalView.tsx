@@ -7,6 +7,7 @@ import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import "@xterm/xterm/css/xterm.css";
 import { decodeBase64, ptyKill, ptyResize, ptySpawn, ptyWrite } from "../lib/api";
+import { APPEARANCE_EVENT, terminalFont } from "../lib/appearance";
 
 /** 显示在哪:整块、分屏左半、分屏右半,null = 藏起来 */
 export type Slot = "full" | "left" | "right" | null;
@@ -55,10 +56,11 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
   callbacks.current = { onExit, onTitle, onFocus };
 
   useEffect(() => {
+    const font = terminalFont();
     const t = new Terminal({
-      // WebGL 渲染读不了 CSS 变量,字体直接写;中文落到雅黑
-      fontFamily: "'Cascadia Mono', Consolas, 'Microsoft YaHei', monospace",
-      fontSize: 14,
+      // WebGL 渲染读不了 CSS 变量,字体字号直接给(来自设置)
+      fontFamily: font.family,
+      fontSize: font.size,
       lineHeight: 1.15,
       cursorBlink: true,
       scrollback: 20000,
@@ -141,7 +143,19 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
     });
     observer.observe(host.current!);
 
+    // 设置里改了终端字体字号:换上、重排行列
+    const onAppearance = () => {
+      const next = terminalFont();
+      t.options.fontFamily = next.family;
+      t.options.fontSize = next.size;
+      if (!host.current || host.current.offsetParent === null) return;
+      f.fit();
+      void ptyResize(id, t.cols, t.rows);
+    };
+    window.addEventListener(APPEARANCE_EVENT, onAppearance);
+
     return () => {
+      window.removeEventListener(APPEARANCE_EVENT, onAppearance);
       observer.disconnect();
       dataSub.dispose();
       titleSub.dispose();
