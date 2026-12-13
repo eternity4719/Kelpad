@@ -1,6 +1,6 @@
 # Kelpad
 
-一个窗口管所有项目的轻量代码工作台:多标签终端 + 目录树 + 高亮看代码,之后加 Git 面板和语言服务。
+一个窗口管所有项目的轻量代码工作台:多标签终端(可分屏)+ 目录树 + 高亮看代码 + Git 面板 + 语言服务报错 + 快速打开 / 全项目搜索。
 Tauri 2(Rust 后端)+ React 19 + TypeScript,只做 Windows。公开仓库,放 GitHub(`eternity4719/Kelpad`)。
 
 ## 常用命令(都在 `app/` 下)
@@ -22,12 +22,25 @@ npx tauri build --no-bundle    # 发布版 exe,在 src-tauri/target/release/Kelp
 
 ## 结构
 
-- `app/src-tauri/src/pty.rs`:伪终端。shell 只认白名单 id(`list_shells`),前端不能传任意程序路径;
+后端 `app/src-tauri/src/`:
+- `pty.rs`:伪终端。shell 只认白名单 id(`list_shells`),前端不能传任意程序路径;
   启动时去掉 `NO_COLOR`(从 Claude Code 里启动会带上它,终端全变黑白)。
-- `app/src-tauri/src/files.rs`:只读,不写项目文件。编码按 BOM → UTF-8 → GBK 认。
-- `app/src-tauri/src/store.rs`:界面状态整份 JSON 存 `%APPDATA%\com.kelpad.app\state.json`,格式由前端 `lib/state.ts` 定。
-- `app/src/App.tsx`:布局和全部状态;所有项目的终端组件一直挂着,只按当前项目和标签显示。
-- `app/src/lib/languages.ts`:扩展名 → 高亮;没有 Lezer 语法的用 `@codemirror/legacy-modes`。
+- `files.rs`:只读,不写项目文件。编码按 BOM → UTF-8 → GBK 认;`list_files` / `search_text` 用 `ignore` 按 .gitignore 遍历。
+- `git.rs`:全部调本机 `git`,查状态带 `--no-optional-locks`(不和终端里的 git 抢锁);拉取只 `--ff-only`,推送从不强推。
+  推送/拉取/抓取按 `settings.json` 的 `gitRemoteArgs` 给命中的远端加参数(用户本机给 Codeup 配了 DPAPI 凭据助手,见全局规则)。
+- `lsp.rs`:LSP 客户端。按扩展名挑服务(`DEFS`),每个「项目 × 服务」一个进程;报错经 `lsp-diagnostics` 事件推给界面,
+  状态经 `lsp-status`。服务端发来的请求一律要回(不回有的服务会卡住)。重启后 key 不变,界面按 `pid` 分新旧进程。
+- `proc.rs`:起子进程一律 `hidden()`(不弹黑框、`.cmd` 经 cmd.exe);启动时 `contain_children()` 把自己放进
+  「句柄关了就杀全部」的作业对象,崩溃或被强杀时语言服务也跟着走;要留下来的(记事本)用 `spawn_detached`。
+- `settings.rs`:`%APPDATA%\com.kelpad.app\settings.json`,每次现读。
+- `store.rs`:界面状态整份 JSON 存 `state.json`,格式由前端 `lib/state.ts` 定。
+
+前端 `app/src/`:
+- `App.tsx`:布局、弹窗(`ModalState` 一个联合类型,同时只开一个)、快捷键;所有项目的终端组件一直挂着,只按当前项目和标签显示。
+- `hooks/`:`useGitStatus`(每 3 秒查 status、算目录树标记)、`useLsp`(报错和服务状态)、`useTerminals`(标签、分屏)、`useToasts`。
+- `components/git/`:Git 面板、`DiffView`(并排 / 内联,一边缺失自动内联)、`DiffModal`、`CommitModal`、`BranchModal`、`HistoryList`。
+- `lib/graph.ts`:提交历史分支线的车道算法。`lib/phrases.ts`:CodeMirror 自带文字的中文。
+- `lib/languages.ts`:扩展名 → 高亮;没有 Lezer 语法的用 `@codemirror/legacy-modes`。
 
 ## 踩过的坑
 
@@ -36,6 +49,11 @@ npx tauri build --no-bundle    # 发布版 exe,在 src-tauri/target/release/Kelp
 - ConPTY 在程序退出后读端不结束,要在等待线程里把伪终端关掉(`pty.rs` 里 wait 之后 remove)。
 - 用模拟按键(SendKeys)测终端会被中文输入法改写(空格被吃、单词被联想),测输入走剪贴板粘贴。
 - 从 Claude Code 里启动 GUI 程序用 `explorer.exe <exe>`,别直接 Start-Process,否则会继承 `NO_COLOR=1`。
+- 语言服务的标准错误要一直读走(不读缓冲区满了会卡住),退出码非 0 时把最后几行带进状态:
+  2026-12-13 kotlin-lsp 的预览版过期了,只会「退出代码 7」,看 stderr 才知道是 `This build of kotlin-server has expired`。
+- 测试时强杀 Kelpad(Stop-Process)不走正常退出,没有作业对象时语言服务会变成孤儿进程;现在有作业对象兜底,测完照样核对一遍。
+- 截图测试:`kp.ps1` 这类脚本用 DwmGetWindowAttribute 取窗口位置、CopyFromScreen 截图、剪贴板粘贴输入;
+  给 README 截图别带出私有项目名、邮箱(git log 默认格式带邮箱)。
 
 ## 发版
 
