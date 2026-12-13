@@ -8,7 +8,7 @@
 
 **一个窗口管所有项目的轻量代码工作台。**
 
-多标签终端 · 目录树 · 高亮看代码 · Git 面板 · 语言服务报错,切项目一下就换整套,终端进程一直在后台跑。<br>
+多标签终端 · 目录树 · 高亮看代码 · Git 面板 · HTML 预览,切项目一下就换整套,终端进程一直在后台跑。<br>
 给「主要在终端里写代码(比如用 Claude Code、Codex),偶尔要翻翻代码、看看改了什么」的人做的:<br>
 比 Windows 自带的终端多了目录、代码和 Git,又没有 IDE 那么重。<br>
 Windows 上是一个免安装的 exe;放到服务器上用 Docker 跑,浏览器打开就是同一套界面。
@@ -63,7 +63,7 @@ Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主�
 - <kbd>Ctrl</kbd>+<kbd>P</kbd> 按文件名模糊查找,<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> 全项目搜索(遵守 `.gitignore`,支持正则)
 
 **📄 看代码**
-- 点目录树里的文件(或 <kbd>Ctrl</kbd>+<kbd>P</kbd>、搜索结果、问题列表)弹出代码窗,顶上标签可以同时开几个文件;
+- 点目录树里的文件(或 <kbd>Ctrl</kbd>+<kbd>P</kbd>、搜索结果)弹出代码窗,顶上标签可以同时开几个文件;
   <kbd>Esc</kbd> 收起,再打开上次那几个文件和滚动位置都还在
 - Markdown 文件(README 之类)默认显示排版好的预览:标题、表格、图片、代码块像 GitHub 上那样,一键切回源码
 - HTML 文件直接当网页预览,项目文件夹就是网站根目录,和 GitHub Pages 一样:
@@ -74,13 +74,6 @@ Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主�
 - 行号、折叠、<kbd>Ctrl</kbd>+<kbd>F</kbd> 搜索
 - 文件被外面改了(AI 写代码、切分支)自动重读,滚动位置不丢
 - 认 UTF-8、UTF-16 和 GBK(老 `.bat` 脚本不乱码)
-
-**🔍 语言服务报错**
-- 打开文件时自动启动对应的语言服务,代码里画波浪线,鼠标放上去看原因
-- <kbd>Ctrl</kbd>+点击或 <kbd>F12</kbd> 跳到定义,鼠标停在名字上看类型和文档
-- 支持 kotlin-lsp、typescript-language-server、rust-analyzer、jdtls、pyright、gopls,装了哪个用哪个
-- 状态栏显示报错和警告数,点开是全部问题的列表,点一条跳过去
-- Kelpad 退出(哪怕是崩溃、被强制结束)时语言服务一起结束,不留后台进程
 
 </td>
     <td width="50%" valign="top">
@@ -122,12 +115,6 @@ Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主�
     <td align="center"><sub>代码窗:顶上标签同时开几个文件,Esc 收起,终端原样在后面</sub></td>
     <td align="center"><sub>改动对比:左右并排、没变的折起来,右上角直接暂存或撤销</sub></td>
   </tr>
-  <tr>
-    <td colspan="2" align="center"><img src="docs/lsp.png" alt="语言服务在代码里标出的报错" width="70%"></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center"><sub>语言服务的报错:波浪线 + 行首标记,鼠标放上去看原因</sub></td>
-  </tr>
 </table>
 
 ## 🧩 它是怎么搭起来的
@@ -136,23 +123,20 @@ Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主�
 flowchart LR
     subgraph UI["界面(React + TypeScript)"]
         P["项目 / 目录树<br/>快速打开、搜索"]
-        E["CodeMirror 6<br/>高亮、报错波浪线、diff"]
+        E["CodeMirror 6<br/>高亮、diff"]
         X["xterm.js<br/>终端画面"]
         G["Git 面板"]
     end
     subgraph Core["后端(Rust + Tauri 2)"]
         F["文件<br/>认编码、按 .gitignore 遍历"]
         T["伪终端<br/>portable-pty → ConPTY"]
-        L["LSP 客户端"]
         GI["git 命令"]
     end
     P <--> F
     E <--> F
-    E <-->|"打开 / 变化 ⇄ 报错"| L
     X <-->|"按键 ⇄ 输出"| T
     G <--> GI
     T --> SH[["PowerShell / cmd / Git Bash<br/>Claude Code、gradle……"]]
-    L --> LS[["kotlin-lsp / tsserver /<br/>rust-analyzer……"]]
     GI --> GIT[["git.exe"]]
 ```
 
@@ -164,7 +148,6 @@ flowchart LR
 1. 在 [Releases](https://github.com/eternity4719/Kelpad/releases/latest) 下载 `Kelpad-<版本>-windows-x64.exe`(要在服务器上用看下一节的网页版)。
 2. 放到任意文件夹,双击运行,不用安装。
 3. 点「添加项目文件夹」选一个项目,下面的终端就已经开在项目目录里了。
-4. 想要代码里的报错提示,装好对应语言的语言服务并放进 `PATH`(比如 TypeScript:`npm i -g typescript-language-server typescript`)。
 
 > [!NOTE]
 > 需要 Windows 10 或 11,以及微软的 WebView2 运行时。Windows 11 自带;Windows 10 装过新版 Edge 一般也有了,
@@ -233,7 +216,6 @@ B 那边的 cc 只读 B 自己的 `CLAUDE.md` / `AGENTS.md`,A 这边的上下文
 | <kbd>Ctrl</kbd> + <kbd>K</kbd> 再 <kbd>Ctrl</kbd> + <kbd>T</kbd> | 选主题(上下键预览) |
 | <kbd>Ctrl</kbd> + <kbd>W</kbd> | 代码窗里:关闭当前文件(代码窗没开时留给终端) |
 | <kbd>Ctrl</kbd> + <kbd>F</kbd> | 在代码里搜索;焦点在终端时在终端输出里找 |
-| <kbd>Ctrl</kbd> + 点击 / <kbd>F12</kbd> | 跳到定义(要有语言服务) |
 | <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | 在提交信息框里:提交 |
 | <kbd>Esc</kbd> | 关掉弹窗 |
 | <kbd>Ctrl</kbd> + <kbd>C</kbd> | 终端里有选中文字时复制,没选中照常中断程序 |
@@ -262,13 +244,6 @@ Solarized Dark / Light、Rosé Pine / Dawn,界面、代码高亮、终端颜色�
   "gitRemoteArgs": [
     { "match": "git.example.com", "args": ["-c", "http.proxy="] }
   ],
-  // 语言服务总开关
-  "lspEnabled": true,
-  // 按语言服务 id(kotlin / typescript / rust / java / python / go)换启动命令,或者关掉某一个
-  "languageServers": {
-    "java": { "disabled": true },
-    "kotlin": { "command": "D:/tools/kotlin-lsp/bin/intellij-server.exe", "args": ["--stdio"] }
-  },
   // 自定义状态栏(和 Claude Code 的 statusLine 一样):每隔几秒在当前项目目录跑这条命令,
   // 输出的第一行显示在底部状态栏,可以带颜色(ANSI 转义码);标准输入给 {"project": {"name", "path"}, "file": 当前文件}
   "statusLine": { "command": "node D:/tools/kelpad-status.js", "intervalSeconds": 5 }
@@ -298,7 +273,6 @@ core/src/                  内核(桌面版和网页版共用,Windows 和 Linux 
 ├─ commands.rs             界面调后端的命令总表
 ├─ pty.rs                  伪终端
 ├─ git.rs                  Git 操作
-├─ lsp.rs                  语言服务客户端
 ├─ files.rs                列目录、读文件、文件列表、全项目搜索
 ├─ preview.rs              HTML 预览的小服务(项目文件夹当网站根目录)
 ├─ proc.rs                 起子进程(不弹黑框、结束时连子进程一起收)
@@ -311,7 +285,7 @@ app/
 │  ├─ App.tsx              整体布局、项目切换、弹窗、快捷键
 │  ├─ components/          项目列表、目录树、代码查看、终端、状态栏、弹窗……
 │  │  └─ git/              Git 面板、diff、提交详情、分支、远端
-│  ├─ hooks/               Git 状态、语言服务、终端标签、提示
+│  ├─ hooks/               Git 状态、终端标签、MCP、自定义状态栏、提示
 │  └─ lib/                 ipc.ts(桌面 / 网页的分界)、后端接口、语言高亮表、编辑器配色、分支线算法、多语言
 └─ src-tauri/src/          桌面版:把内核接到 Tauri 上,加资源管理器、右键菜单这些 Windows 才有的
 ```

@@ -48,16 +48,36 @@ export function baseName(path: string): string {
   return parts[parts.length - 1] ?? path;
 }
 
-/** 相对项目根的路径,用在标签页提示和状态栏 */
+/** 斜杠统一成后端那台机器的、去掉末尾分隔符(盘符根 `D:\`、Linux 根 `/` 留着) */
+export function trimSep(path: string): string {
+  const p = path.replace(/[\\/]/g, SEP);
+  if (/^[a-z]:[\\/]?$/i.test(p)) return p.slice(0, 2) + SEP;
+  return p.replace(/[\\/]+$/, "") || SEP;
+}
+
+/** 比较、查找用的键:统一分隔符、去掉末尾分隔符、小写 */
+export const pathKey = (path: string) => trimSep(path).toLowerCase();
+
+/** path 是不是 root 本身或在它里面(按整段目录名比,D:\proj 不算 D:\project 里面) */
+export function isUnder(root: string, path: string): boolean {
+  const r = pathKey(root);
+  const p = pathKey(path);
+  return p === r || p.startsWith(r.endsWith(SEP) ? r : r + SEP);
+}
+
+/** 用记事本打开 settings.json(只有桌面版有) */
+export const openSettings = () => desktop<void>("open_settings");
+
 /** 路径里最后一个分隔符的位置(两种斜杠都认) */
 export const lastSep = (p: string) => Math.max(p.lastIndexOf("\\"), p.lastIndexOf("/"));
 
 /** 拼路径,用后端那台机器的分隔符 */
 export const joinPath = (dir: string, name: string) => `${dir.replace(/[\\/]+$/, "")}${SEP}${name}`;
 
+/** 相对项目根的路径,用在标签页提示和状态栏;不在项目里的原样返回 */
 export function relativePath(root: string, path: string): string {
-  const r = root.replace(/[\\/]+$/, "");
-  return path.toLowerCase().startsWith(r.toLowerCase()) ? path.slice(r.length).replace(/^[\\/]/, "") : path;
+  if (!isUnder(root, path)) return path;
+  return path.slice(trimSep(root).length).replace(/^[\\/]+/, "");
 }
 
 export function formatSize(bytes: number): string {

@@ -58,7 +58,6 @@ const EN: Record<string, string> = {
   "读取中…": "Loading…",
   "{n} 个文件": "{n} files",
   "{n} 行": "{n} lines",
-  "第 {n} 行": "line {n}",
   "纯文本": "Plain text",
 
   // 项目、欢迎页、目录树
@@ -77,8 +76,6 @@ const EN: Record<string, string> = {
 
   // 代码窗
   "关闭这个文件 (Ctrl+W)": "Close this file (Ctrl+W)",
-  "没找到定义": "No definition found",
-  "定义在库里,没法打开:{uri}": "The definition is inside a library and can't be opened: {uri}",
   "图片": "Image",
   "图片打不开": "Can't open the image",
   "点一下缩到放得下": "Click to fit",
@@ -133,25 +130,8 @@ const EN: Record<string, string> = {
   "切换分支": "Switch branch",
   "(游离 HEAD)": "(detached HEAD)",
   "领先 / 落后远端": "Ahead / behind remote",
-  "问题": "Problems",
-  "语言服务": "Language servers",
   "Git 面板 (Ctrl+Shift+G)": "Git panel (Ctrl+Shift+G)",
   "设置:字体、字号、语言 (Ctrl+,)": "Settings: fonts, language (Ctrl+,)",
-
-  // 语言服务
-  "{n} 条": "{n}",
-  "打开的文件里没有问题": "No problems in open files",
-  "启动中": "Starting",
-  "运行中": "Running",
-  "已停止": "Stopped",
-  "没装": "Not installed",
-  "已关闭": "Disabled",
-  "打开设置": "Open settings",
-  "还没有启动任何语言服务": "No language server has started yet",
-  "重启": "Restart",
-  "停止": "Stop",
-  "打开某种语言的文件时自动启动对应的语言服务,用来在代码里标出报错。Kotlin 用 kotlin-lsp,TS/JS 用 typescript-language-server,Rust 用 rust-analyzer,Java 用 jdtls,Python 用 pyright,Go 用 gopls;没装的不会启动。刚启动时要导入工程、建索引,头几十秒的报错不准。":
-    "Opening a file starts the matching language server, which marks errors in the code. Kotlin uses kotlin-lsp, TS/JS typescript-language-server, Rust rust-analyzer, Java jdtls, Python pyright, Go gopls; servers that aren't installed are skipped. A server first imports the project and builds its index, so errors in the first few dozen seconds may be inaccurate.",
 
   // 设置
   "设置": "Settings",
@@ -193,7 +173,7 @@ const EN: Record<string, string> = {
   "看代码、看 diff 时的字": "Text when viewing code and diffs",
   "终端里的字。建议用等宽字体,不然字会对不齐": "Text in terminals. Use a monospaced font, or columns won't line up",
   "保存设置失败": "Failed to save settings",
-  "Git 远端参数、语言服务这些在 settings.json 里手写": "Git remote args and language servers are edited by hand in settings.json",
+  "Git 远端参数、自定义状态栏这些在 settings.json 里手写": "Git remote args and the custom status line are edited by hand in settings.json",
   "编辑 settings.json": "Edit settings.json",
   "默认({font})": "Default ({font})",
   "小一号": "Smaller",

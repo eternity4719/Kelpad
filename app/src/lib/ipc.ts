@@ -110,7 +110,7 @@ function wsSend(msg: object) {
   else queue.push(text);
 }
 
-/** 订阅后端推来的事件(语言服务报错、状态;桌面版还有「打开文件夹」)。返回取消订阅 */
+/** 订阅后端推来的事件(AI 经 MCP 的调用;桌面版还有「打开文件夹」)。返回取消订阅 */
 export function listen<T>(name: string, handler: (payload: T) => void): () => void {
   if (IS_TAURI) {
     const un = tauriListen<T>(name, ({ payload }) => handler(payload));

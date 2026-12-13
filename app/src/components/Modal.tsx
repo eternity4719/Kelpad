@@ -13,7 +13,7 @@ type Props = {
   actions?: React.ReactNode;
   /** 标题栏不显示(快速打开这种只有一个输入框的) */
   bare?: boolean;
-  /** 藏起来但不卸载(代码窗:关掉后编辑器留着,文件一直挂在语言服务上,再开时滚动位置还在) */
+  /** 藏起来但不卸载(代码窗:关掉后编辑器留着,再开时滚动位置还在) */
   hidden?: boolean;
   children: React.ReactNode;
 };

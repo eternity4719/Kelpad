@@ -1,9 +1,8 @@
 // MCP 的工具在界面这边执行:后端收到 AI 的调用转成 `mcp-request` 事件,这里做完调 `mcp_reply` 回结果。
 // 工具定义和说明在 core/src/mcp.rs。只能往 AI 自己开的终端里输入、只能关它自己开的(mcpOwned);读屏幕哪个都行
 import { useEffect, useRef } from "react";
-import { call, IS_TAURI, listen, ptyWrite, SEP } from "../lib/ipc";
-import { fileMtime, pathIsDir } from "../lib/api";
-import { pathKey } from "../lib/lsp";
+import { call, IS_TAURI, listen, ptyWrite } from "../lib/ipc";
+import { fileMtime, isUnder, pathIsDir } from "../lib/api";
 import { bracketedPaste, mcpOwned, readScreen, setStartupCommand } from "../lib/termRegistry";
 import type { ProjectTerms } from "./useTerminals";
 import type { TermStatus } from "../components/TerminalPane";
@@ -50,8 +49,7 @@ export function useMcp(ctx: McpContext) {
 }
 
 function projectOf(ctx: McpContext, path: string): Project | undefined {
-  const key = pathKey(path);
-  return ctx.projects.find((p) => key === pathKey(p.path) || key.startsWith(pathKey(p.path) + SEP));
+  return ctx.projects.find((p) => isUnder(p.path, path));
 }
 
 function ownerOf(ctx: McpContext, id: number): string | undefined {

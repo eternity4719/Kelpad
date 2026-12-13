@@ -1,10 +1,9 @@
-// 看代码的弹窗:点目录树里的文件、Ctrl+P、搜索结果、问题列表都开它。顶上一排标签可以同时开几个文件;
-// Esc 关掉只是藏起来,编辑器留着(文件一直挂在语言服务上,报错计数不清零;再打开时滚动位置还在)。
+// 看代码的弹窗:点目录树里的文件、Ctrl+P、搜索结果都开它。顶上一排标签可以同时开几个文件;
+// Esc 关掉只是藏起来,编辑器留着(再打开时滚动位置还在)。
 // Markdown、HTML 文件默认显示预览,右上角切源码
 import { useEffect, useState } from "react";
 import { Code2, Eye, X } from "lucide-react";
 import { baseName, relativePath } from "../lib/api";
-import { pathKey, type LspDiagnostic } from "../lib/lsp";
 import { CodeView, type FileInfo, type Jump } from "./CodeView";
 import { isMarkdown } from "./MarkdownView";
 import { isHtml } from "./HtmlView";
@@ -22,27 +21,19 @@ type Props = {
   root: string;
   openFiles: string[];
   activeFile: string | null;
-  diagnostics: Map<string, LspDiagnostic[]>;
   jump: { path: string; jump: Jump } | null;
-  lspEpoch: number;
   onActivate: (path: string) => void;
   onCloseFile: (path: string) => void;
   onOpenFile: (path: string) => void;
-  /** 跳转定义:打开文件并跳到那一行 */
-  onOpenAt: (path: string, line: number, col: number) => void;
   onHide: () => void;
   onInfo: (info: FileInfo | null) => void;
 };
-
-export function errorCount(diags: LspDiagnostic[] | undefined) {
-  return diags?.filter((d) => d.severity === 1).length ?? 0;
-}
 
 export function CodeModal(p: Props) {
   /** 切到源码看的 Markdown / HTML 文件(没在这里的显示预览) */
   const [source, setSource] = useState<Set<string>>(new Set());
 
-  // 搜索结果、问题列表要跳到某一行:预览里没有行,先切回源码
+  // 搜索结果要跳到某一行:预览里没有行,先切回源码
   useEffect(() => {
     const path = p.jump?.path;
     if (!path || !hasPreview(path)) return;
@@ -68,17 +59,15 @@ export function CodeModal(p: Props) {
   const tabs = (
     <div className="tabs modal-tabs">
       {p.openFiles.map((path) => {
-        const errors = errorCount(p.diagnostics.get(pathKey(path)));
         return (
           <div
             key={path}
-            className={`tab${path === active ? " active" : ""}${errors ? " has-errors" : ""}`}
+            className={`tab${path === active ? " active" : ""}`}
             title={relativePath(p.root, path)}
             onClick={() => p.onActivate(path)}
             onAuxClick={(e) => e.button === 1 && p.onCloseFile(path)}
           >
             <span className="tab-name">{baseName(path)}</span>
-            {errors > 0 && <span className="tab-errors">{errors}</span>}
             <button
               className="tab-close"
               title={t("关闭这个文件 (Ctrl+W)")}
@@ -126,12 +115,9 @@ export function CodeModal(p: Props) {
             path={path}
             name={baseName(path)}
             visible={p.open && path === active}
-            diagnostics={p.diagnostics.get(pathKey(path))}
             jump={p.jump?.path === path ? p.jump.jump : undefined}
-            lspEpoch={p.lspEpoch}
             preview={previewing(path)}
             onOpenFile={p.onOpenFile}
-            onOpenAt={p.onOpenAt}
             onInfo={p.onInfo}
           />
           ),

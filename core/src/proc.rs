@@ -1,8 +1,8 @@
 //! 起子进程的公共件。
 //! Windows:发布版是窗口程序,直接起控制台程序会闪一下黑框,一律带 CREATE_NO_WINDOW;`.cmd` / `.bat` 经 cmd.exe 起。
-//! Linux:每个子进程自成一个进程组,结束时整组一起杀(语言服务经 node 起,还会再起子进程)。
+//! Linux:每个子进程自成一个进程组,结束时整组一起杀(状态栏命令这类经 sh 起的,还会再起子进程)。
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 #[cfg(windows)]
@@ -57,34 +57,8 @@ pub fn shell(command: &str) -> Command {
     }
 }
 
-/// 在 PATH 里找程序(Windows 按 PATHEXT 补扩展名)。传的是绝对路径就只看它在不在
-pub fn which(name: &str) -> Option<PathBuf> {
-    let direct = Path::new(name);
-    if direct.is_absolute() {
-        return direct.exists().then(|| direct.to_path_buf());
-    }
-    #[cfg(windows)]
-    let exts: Vec<String> = std::env::var("PATHEXT")
-        .unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into())
-        .split(';')
-        .map(|s| s.to_ascii_lowercase())
-        .collect();
-    #[cfg(unix)]
-    let exts = vec![String::new()];
-    let path = std::env::var_os("PATH")?;
-    for dir in std::env::split_paths(&path) {
-        for ext in &exts {
-            let candidate = dir.join(format!("{name}{ext}"));
-            if candidate.is_file() {
-                return Some(candidate);
-            }
-        }
-    }
-    None
-}
-
 /// 桌面版启动时调一次:把自己放进一个「句柄关闭就结束全部进程」的作业对象。
-/// 之后起的子进程、孙进程都自动在里面,被强杀或崩溃时系统关掉句柄,语言服务不会变成没人管的孤儿进程。
+/// 之后起的子进程、孙进程都自动在里面,被强杀或崩溃时系统关掉句柄,终端里的程序、状态栏命令不会变成没人管的孤儿进程。
 /// 用记事本打开设置这种该留下来的,起的时候带 CREATE_BREAKAWAY_FROM_JOB(作业允许脱离)
 #[cfg(windows)]
 pub fn contain_children() {
@@ -114,11 +88,14 @@ pub fn contain_children() {
 /// 起一个不随 Kelpad 退出而结束的程序(记事本打开设置文件、资源管理器)
 #[cfg(windows)]
 pub fn spawn_detached(program: &str, arg: &Path) -> std::io::Result<()> {
-    const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
     Command::new(program).arg(arg).creation_flags(CREATE_BREAKAWAY_FROM_JOB).spawn().map(drop)
 }
 
-/// 连子进程一起结束(语言服务经 cmd.exe / node 起,只杀最外层杀不到里面的 java/node)
+/// 起的进程脱离 Kelpad 的作业对象(Kelpad 退出时不跟着结束)
+#[cfg(windows)]
+pub const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
+
+/// 连子进程一起结束(经 cmd.exe / sh 起的命令,只杀最外层杀不到里面真正干活的程序)
 pub fn kill_tree(pid: u32) {
     #[cfg(windows)]
     let _ = Command::new("taskkill")

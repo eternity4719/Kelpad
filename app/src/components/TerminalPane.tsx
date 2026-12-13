@@ -51,7 +51,7 @@ type Props = {
   children: React.ReactNode;
 };
 
-export type FileTab = { path: string; name: string; title: string; errors: number };
+export type FileTab = { path: string; name: string; title: string };
 
 export function TerminalPane(props: Props) {
   const { tabs, activeId, splitId, focusedId, shells, onActivate, onNew, onClose, onToggleSplit, children } = props;
@@ -98,14 +98,13 @@ export function TerminalPane(props: Props) {
         {files.map((f) => (
           <div
             key={f.path}
-            className={`tab file-tab${f.path === shownFile ? " active" : ""}${f.errors ? " has-errors" : ""}`}
+            className={`tab file-tab${f.path === shownFile ? " active" : ""}`}
             title={f.title}
             onClick={() => onShowFile?.(f.path)}
             onAuxClick={(e) => e.button === 1 && onCloseFile?.(f.path)}
           >
             <FileCode2 size={13} className="tab-icon" />
             <span className="tab-name">{f.name}</span>
-            {f.errors > 0 && <span className="tab-errors">{f.errors}</span>}
             <button
               className="tab-close"
               title={t("关闭这个文件 (Ctrl+W)")}

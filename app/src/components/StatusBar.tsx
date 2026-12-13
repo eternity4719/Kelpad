@@ -1,7 +1,6 @@
-// 最底下一行。左:分支(点了切分支)、领先落后、自定义状态栏(settings.json 的 statusLine)、项目路径;右:问题数、语言服务、当前文件信息、Git 面板开关
-import { ArrowDown, ArrowUp, CircleAlert, CircleX, GitBranch, GitCompareArrows, Loader2, Settings, Zap } from "lucide-react";
+// 最底下一行。左:分支(点了切分支)、领先落后、自定义状态栏(settings.json 的 statusLine)、项目路径;右:AI 标的终端状态、当前文件信息、Git 面板开关
+import { ArrowDown, ArrowUp, GitBranch, GitCompareArrows, Settings } from "lucide-react";
 import type { GitStatus } from "../lib/git";
-import type { ServerStatus } from "../lib/lsp";
 import type { FileInfo } from "./CodeView";
 import type { StatusLineState } from "../hooks/useStatusLine";
 import { parseAnsi } from "../lib/ansi";
@@ -16,21 +15,14 @@ type Props = {
   tasks: { running: number; done: number; error: number };
   onTasks: () => void;
   file: FileInfo | null;
-  errors: number;
-  warnings: number;
-  servers: ServerStatus[];
   gitOpen: boolean;
   onBranches: () => void;
-  onProblems: () => void;
-  onServers: () => void;
   onToggleGit: () => void;
   onSettings: () => void;
 };
 
 export function StatusBar(p: Props) {
   const changes = p.git?.files.length ?? 0;
-  const busy = p.servers.find((s) => s.state === "starting" || (s.state === "ready" && s.message));
-  const running = p.servers.filter((s) => s.state === "ready" || s.state === "starting").length;
   return (
     <div className="status-bar">
       <div className="status-left">
@@ -113,16 +105,6 @@ export function StatusBar(p: Props) {
             <span className="status-item">{p.file.language}</span>
           </>
         )}
-        <button className="status-item" onClick={p.onProblems} title={t("问题")}>
-          <CircleX size={12} className={p.errors ? "sev-error" : ""} />
-          {p.errors}
-          <CircleAlert size={12} className={p.warnings ? "sev-warning" : ""} />
-          {p.warnings}
-        </button>
-        <button className="status-item" onClick={p.onServers} title={busy?.message || t("语言服务")}>
-          {busy ? <Loader2 size={12} className="spin" /> : <Zap size={12} className={running ? "accent" : ""} />}
-          {busy ? <span className="status-msg">{busy.label}{busy.message ? `:${busy.message}` : ""}</span> : running || ""}
-        </button>
         <button className={`status-item${p.gitOpen ? " on" : ""}`} onClick={p.onToggleGit} title={t("Git 面板 (Ctrl+Shift+G)")}>
           <GitCompareArrows size={12} />
           {changes > 0 ? changes : ""}

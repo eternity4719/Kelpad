@@ -92,7 +92,6 @@ kbd {
   min-width: 0;
 }
 
-.editor-wrap,
 .terminal-wrap {
   display: flex;
   min-height: 0;
@@ -111,11 +110,6 @@ kbd {
   cursor: col-resize;
 }
 
-.splitter-horizontal {
-  height: 1px;
-  cursor: row-resize;
-}
-
 /* 线只有 1 像素,鼠标感应区放宽到 7 像素 */
 .splitter::after {
   content: "";
@@ -124,19 +118,13 @@ kbd {
 }
 
 .splitter:hover,
-.dragging-col .splitter-vertical,
-.dragging-row .splitter-horizontal {
+.dragging-col .splitter-vertical {
   background: var(--accent);
 }
 
 .dragging-col,
 .dragging-col * {
   cursor: col-resize !important;
-}
-
-.dragging-row,
-.dragging-row * {
-  cursor: row-resize !important;
 }
 
 /* ---------- 通用小件 ---------- */
@@ -435,13 +423,6 @@ kbd {
 
 /* ---------- 代码区 ---------- */
 
-.editor-pane {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
 .editor-body {
   flex: 1;
   min-height: 0;
@@ -472,30 +453,6 @@ kbd {
 .placeholder {
   margin: auto;
   color: var(--text-dim);
-}
-
-.editor-empty {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  color: var(--text-dim);
-}
-
-.editor-empty p {
-  margin: 4px 0 0;
-}
-
-.hints {
-  list-style: none;
-  padding: 0;
-  margin: 6px 0 0;
-  display: grid;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--text-faint);
 }
 
 /* ---------- 终端区 ---------- */
@@ -685,10 +642,6 @@ kbd {
   color: var(--danger);
 }
 
-.nowrap {
-  white-space: nowrap;
-}
-
 .spin {
   animation: spin 0.9s linear infinite;
 }
@@ -784,16 +737,6 @@ kbd {
   flex-shrink: 0;
 }
 
-.sev-warning {
-  color: var(--warning);
-  flex-shrink: 0;
-}
-
-.sev-info {
-  color: var(--info);
-  flex-shrink: 0;
-}
-
 /* Git 状态字母:M 改 / A 加 / D 删 / U 新文件 / R 改名 */
 .status-letter {
   width: 14px;
@@ -844,12 +787,6 @@ kbd {
   color: var(--info);
 }
 
-.tree-row.has-error .tree-name {
-  color: var(--danger);
-  text-decoration: underline wavy color-mix(in srgb, var(--danger) 60%, transparent);
-  text-underline-offset: 3px;
-}
-
 .tree-mark {
   margin-left: auto;
   font-family: var(--font-code);
@@ -881,22 +818,7 @@ kbd {
   flex-shrink: 0;
 }
 
-/* ---------- 标签页上的报错数、分屏焦点 ---------- */
-
-.tab.has-errors .tab-name {
-  color: var(--danger);
-}
-
-.tab-errors {
-  font-size: 10px;
-  font-weight: 700;
-  min-width: 16px;
-  padding: 0 4px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--danger) 18%, transparent);
-  color: var(--danger);
-  text-align: center;
-}
+/* ---------- 标签页:分屏焦点 ---------- */
 
 .tab.focused::before {
   height: 3px;
@@ -1604,60 +1526,6 @@ kbd {
   font-size: 12.5px;
 }
 
-/* ---------- 语言服务 ---------- */
-
-.lsp-list {
-  padding: 8px 16px 16px;
-  overflow-y: auto;
-}
-
-.lsp-tip {
-  line-height: 1.6;
-  margin: 4px 0 12px;
-}
-
-.lsp-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--border);
-}
-
-.lsp-info {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 3px;
-}
-
-.lsp-info > div {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  background: var(--text-faint);
-}
-
-.dot-ready {
-  background: var(--accent);
-}
-
-.dot-starting {
-  background: var(--warning);
-}
-
-.dot-missing,
-.dot-exited {
-  background: var(--danger);
-}
-
 /* ---------- 状态栏按钮 ---------- */
 
 .status-bar button.status-item {
@@ -1686,12 +1554,6 @@ kbd {
 
 .status-right {
   gap: 4px;
-}
-
-.status-msg {
-  max-width: 320px;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* ---------- 右下角提示 ---------- */
@@ -1761,45 +1623,6 @@ kbd {
   word-break: break-all;
   color: var(--text-dim);
   user-select: text;
-}
-
-/* ---------- 编辑器里的报错 ---------- */
-
-.cm-host .cm-lintRange-error {
-  background-image: none;
-  text-decoration: underline wavy var(--danger);
-  text-underline-offset: 3px;
-}
-
-.cm-host .cm-lintRange-warning {
-  background-image: none;
-  text-decoration: underline wavy var(--warning);
-  text-underline-offset: 3px;
-}
-
-.cm-host .cm-lintRange-info,
-.cm-host .cm-lintRange-hint {
-  background-image: none;
-  text-decoration: underline dotted var(--info);
-  text-underline-offset: 3px;
-}
-
-.cm-tooltip-lint {
-  max-width: 640px;
-  font-family: var(--font-ui);
-}
-
-.cm-diagnostic {
-  padding: 6px 10px;
-  white-space: pre-wrap;
-}
-
-.cm-diagnostic-error {
-  border-left-color: var(--danger);
-}
-
-.cm-diagnostic-warning {
-  border-left-color: var(--warning);
 }
 
 .hit-text mark {
@@ -2412,44 +2235,6 @@ kbd {
   max-height: none;
   margin: auto;
   cursor: zoom-out;
-}
-
-/* ---------- 跳转定义、悬停 ---------- */
-
-.code-notice {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 6;
-  padding: 7px 14px;
-  border-radius: 8px;
-  background: var(--bg-elev);
-  border: 1px solid var(--border-strong);
-  font-size: 12px;
-  max-width: 80%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cm-tooltip-hover .lsp-hover {
-  max-width: 640px;
-  max-height: 360px;
-  overflow: auto;
-  padding: 8px 12px;
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-.cm-tooltip-hover .lsp-hover pre {
-  margin: 0 0 6px;
-  padding: 8px 10px;
-}
-
-.cm-tooltip-hover .lsp-hover p:last-child,
-.cm-tooltip-hover .lsp-hover pre:last-child {
-  margin-bottom: 0;
 }
 
 /* ---------- 网页版:选文件夹、登录 ---------- */

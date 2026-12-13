@@ -1,4 +1,4 @@
-//! 后端给界面看的文字(报错、语言服务状态)跟着界面语言走。界面切语言时调 `set_language`。
+//! 后端给界面看的文字(报错)跟着界面语言走。界面切语言时调 `set_language`。
 
 use std::sync::atomic::{AtomicBool, Ordering};
 

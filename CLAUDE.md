@@ -1,6 +1,7 @@
 # Kelpad
 
-一个窗口管所有项目的轻量代码工作台:多标签终端(可分屏)+ 目录树 + 高亮看代码 + Git 面板 + 语言服务报错 + 快速打开 / 全项目搜索。
+一个窗口管所有项目的轻量代码工作台:多标签终端(可分屏)+ 目录树 + 高亮看代码 + Git 面板 + HTML 预览 + 快速打开 / 全项目搜索。
+**没有语言服务**(2026-12-13 用户定:「没什么卵用还吃性能,正常编译就能看出来错误」,整个删了),别再加回来。
 Tauri 2(Rust 后端)+ React 19 + TypeScript。桌面版只做 Windows;另有网页版(Docker,Linux),同一套界面和内核。
 公开仓库,放 GitHub(`eternity4719/Kelpad`)。
 
@@ -31,13 +32,13 @@ cargo build -p kelpad-server   # 网页版;本机试跑:KELPAD_PASSWORD=testpass
 - **主界面布局固定不动;diff、提交详情这类临时查看的内容一律弹窗,看完 Esc 关掉**。
   用户嫌 Zed 把 diff 塞进侧边窗口、看完还要把终端拖回来(2026-12-13)。新加功能先想「这是常驻的还是看一眼就走的」,看一眼的做弹窗。
 - **中间只有终端;看代码也是弹窗**(`CodeModal`,2026-12-13 用户定):顶上标签同时开几个文件,Esc 收起只是藏起来不卸载
-  (文件一直挂在语言服务上、滚动位置不丢)。打开文件的入口(目录树、Ctrl+P、搜索、问题、diff 里的「打开文件」)都是先关当前弹窗再开代码窗,
+  (滚动位置不丢)。打开文件的入口(目录树、Ctrl+P、搜索、diff 里的「打开文件」)都是先关当前弹窗再开代码窗,
   反过来代码窗刚弹出就被关掉;关弹窗后焦点还给终端,紧接着又开了弹窗就不抢。
 - 一个窗口管所有项目,左边项目列表切换,每个项目一套打开的文件和终端;切项目只换显示,终端进程不停。
 - 界面多语言(简体中文 / English,默认跟随系统)。**新加的界面文字一律写中文原文包 `t("…")`**(`lib/i18n.ts`),
   同时往那里的 `EN` 对照表加英文;占位符写 `{名字}`。写在对象里、用时再 t() 的(状态名、设置行)也要进对照表。
   改完跑 `npm run i18n:check`(`app/scripts/i18n-check.mjs`):列出没包 t() 的中文和缺英文的条目;有意不翻的行尾写 `// i18n-ignore`。
-  后端给界面看的文字(报错、语言服务状态)用 `crate::tr!("中文 {x}", "English {x}")`,界面切语言时会调 `set_language`。
+  后端给界面看的文字(报错)用 `crate::tr!("中文 {x}", "English {x}")`,界面切语言时会调 `set_language`。
   快捷键按物理键位认(`e.code`):中文输入法开着时 `e.key` 可能是「Process」或全角符号。
 
 ## 结构
@@ -62,7 +63,8 @@ tabs 时 `CodeModal` 以 `inline` 嵌进终端区域,中间显示文件还是终
 本机测法:`%APPDATA%\com.kelpad.app\mcp-token` 拿口令,curl POST `http://127.0.0.1:7717/mcp`;**请求体里的路径写正斜杠**(bash 会把 `\\` 吃成一个,JSON 就坏了)。
 
 内核 `core/src/`:
-- `commands.rs`:命令总表 `Core::call`,会阻塞(跑 git、等语言服务),调用方放阻塞线程。
+- `commands.rs`:命令总表 `Core::call`,会阻塞(跑 git、等界面回 MCP 的结果),调用方放阻塞线程。
+- `http.rs`:预览和桌面版 MCP 共用的小 HTTP 服务:每个连接一个线程、最多 64 个,读请求 10 秒超时,请求头 16 KB 上限,请求体先问调用方许读多少(MCP 口令不对就是 0,不读)。`secret.rs`:随机口令、按位比较口令。
 - `preview.rs`:HTML 预览。项目文件夹当网站根,网址 `/<口令>/<路径>`(口令随机、只在内存),目录不带斜杠先 301、目录找 index.html、
   无扩展名试 `.html`、`..` 和符号链接出项目一律 404;页面里以 `/` 开头的路径靠 Referer 认出口令 307 跳回去。
   预览**单独一个端口**(桌面版 127.0.0.1 随机端口 + 核对 Host;网页版 `KELPAD_PREVIEW_PORT` 默认 8081),和 Kelpad 不同源,
@@ -82,10 +84,8 @@ tabs 时 `CodeModal` 以 `inline` 嵌进终端区域,中间显示文件还是终
 - `files.rs`:只读,不写项目文件。编码按 BOM → UTF-8 → GBK 认;`list_files` / `search_text` 用 `ignore` 按 .gitignore 遍历。
 - `git.rs`:全部调本机 `git`,查状态带 `--no-optional-locks`(不和终端里的 git 抢锁);拉取只 `--ff-only`,推送从不强推。
   推送/拉取/抓取按 `settings.json` 的 `gitRemoteArgs` 给命中的远端加参数(用户本机给 Codeup 配了 DPAPI 凭据助手,见全局规则)。
-- `lsp.rs`:LSP 客户端。按扩展名挑服务(`DEFS`),每个「项目 × 服务」一个进程;报错经 `lsp-diagnostics` 事件推给界面,
-  状态经 `lsp-status`。服务端发来的请求一律要回(不回有的服务会卡住)。重启后 key 不变,界面按 `pid` 分新旧进程。
 - `proc.rs`:起子进程一律 `hidden()`(不弹黑框、`.cmd` 经 cmd.exe);启动时 `contain_children()` 把自己放进
-  「句柄关了就杀全部」的作业对象,崩溃或被强杀时语言服务也跟着走;要留下来的(记事本)用 `spawn_detached`。
+  「句柄关了就杀全部」的作业对象,崩溃或被强杀时终端里的程序也跟着走;要留下来的(记事本)用 `spawn_detached`。
   Linux 上每个子进程自成进程组,`kill_tree` 杀整组。
 - `settings.rs`:配置目录下的 `settings.json`(桌面版 `%APPDATA%\com.kelpad.app`,网页版 `KELPAD_DATA`),每次现读。字体字号存在里面的 `appearance`,
   界面保存时只改这一项、别的内容原样留着;`list_fonts` 读注册表 Fonts 键列出本机字体。
@@ -95,8 +95,8 @@ tabs 时 `CodeModal` 以 `inline` 嵌进终端区域,中间显示文件还是终
 (`open_url`、记事本打开设置);`shell.rs` 是命令行带文件夹、资源管理器右键菜单、在资源管理器中显示。
 
 网页版 `server/src/`:`main.rs` 路由(`/api/session`、登录、`/api/call/<命令>`、`/api/file?path=` 给图片、`/api/ws`、界面静态文件);
-`auth.rs` 登录(`KELPAD_PASSWORD` 至少 8 位,不设不启动;HttpOnly Cookie;输错停 1 秒);
-`ws.rs` 每个网页一条 WebSocket,推语言服务事件和终端输出、收终端开写改关,**终端归这条连接,断开就全结束**;WebSocket 核对 Origin。
+`auth.rs` 登录(`KELPAD_PASSWORD` 至少 8 位,不设不启动;HttpOnly Cookie;所有登录排队核对,输错停 1 秒再放下一个,并发也只能每秒试一次);
+`ws.rs` 每个网页一条 WebSocket,推后端事件(MCP 调用)和终端输出、收终端开写改关,**终端归这条连接,断开就全结束**;WebSocket 核对 Origin。
 Docker 镜像 `Dockerfile`(node:22-bookworm-slim 底子,带 git/ssh;程序在 Actions 的 ubuntu-22.04 上编,glibc 要不高于 bookworm 的 2.36)。
 
 前端 `app/src/`:
@@ -130,9 +130,8 @@ Docker 镜像 `Dockerfile`(node:22-bookworm-slim 底子,带 git/ssh;程序在 Ac
 - ConPTY 在程序退出后读端不结束,要在等待线程里把伪终端关掉(`pty.rs` 里 wait 之后 remove)。
 - 用模拟按键(SendKeys)测终端会被中文输入法改写(空格被吃、单词被联想),测输入走剪贴板粘贴。
 - 从 Claude Code 里启动 GUI 程序用 `explorer.exe <exe>`,别直接 Start-Process,否则会继承 `NO_COLOR=1`。
-- 语言服务的标准错误要一直读走(不读缓冲区满了会卡住),退出码非 0 时把最后几行带进状态:
-  2026-12-13 kotlin-lsp 的预览版过期了,只会「退出代码 7」,看 stderr 才知道是 `This build of kotlin-server has expired`。
-- 测试时强杀 Kelpad(Stop-Process)不走正常退出,没有作业对象时语言服务会变成孤儿进程;现在有作业对象兜底,测完照样核对一遍。
+- 起子进程读输出,标准输出和标准错误都要另开线程一直读走(不读缓冲区满了程序卡住、永远不退出,见 statusline.rs)。
+- 终端写入走每个终端自己的写线程(`pty.rs`):程序不读输入时写会卡住,不能在界面线程或 WebSocket 循环里直接写。
 - 截图测试:`kp.ps1` 这类脚本用 DwmGetWindowAttribute 取窗口位置、剪贴板粘贴输入;
   给 README 截图别带出私有项目名、邮箱(git log 默认格式带邮箱)。
   **发按键、点击之前必须确认 Kelpad 在最前面**(GetForegroundWindow),用户在用别的窗口时系统不让抢前台,

@@ -1,9 +1,8 @@
 //! 用户设置:配置目录下的 settings.json(桌面版 %APPDATA%\com.kelpad.app,网页版数据目录)。
-//! 字体字号在界面的设置弹窗里改,Git、语言服务这些手写。每次用到现读,改完不用重启。
+//! 字体字号、主题在界面的设置弹窗里改,Git 远端参数、自定义状态栏这些手写。每次用到现读,改完不用重启。
 //! 没有这个文件时第一次读会写一份带说明的默认设置。
 
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -12,10 +11,6 @@ use std::path::{Path, PathBuf};
 pub struct Settings {
     /// 远端地址里含 `match` 的仓库,推送/拉取/抓取时在 git 后面加上这些参数(比如换凭据助手、关代理)
     pub git_remote_args: Vec<RemoteArgs>,
-    /// 语言服务总开关
-    pub lsp_enabled: Option<bool>,
-    /// 按语言服务 id 覆盖启动命令,或 `{"disabled": true}` 关掉某一个
-    pub language_servers: HashMap<String, ServerOverride>,
     /// 字体、字号(设置弹窗里改,不用手写)
     pub appearance: Appearance,
     /// 桌面版 MCP 服务听本机哪个端口,不填用 7717;改了重启 Kelpad 生效
@@ -52,19 +47,9 @@ pub struct RemoteArgs {
     pub args: Vec<String>,
 }
 
-#[derive(Serialize, Deserialize, Clone, Default)]
-#[serde(default)]
-pub struct ServerOverride {
-    pub disabled: bool,
-    pub command: Option<String>,
-    pub args: Option<Vec<String>>,
-}
-
 const TEMPLATE: &str = r#"{
   "// 说明": "改完保存即生效,不用重启 Kelpad",
-  "gitRemoteArgs": [],
-  "lspEnabled": true,
-  "languageServers": {}
+  "gitRemoteArgs": []
 }
 "#;
 

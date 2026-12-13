@@ -1,16 +1,15 @@
 // 整个窗口:左边项目列表 + 目录树,中间上面看代码、下面终端,右边 Git 面板,最底下状态栏。
 // 每个项目各有一套打开的文件和终端,切项目只换显示,终端进程不停。
-// 临时查看的东西(diff、提交详情、搜索、问题列表)一律弹窗,主布局不动
+// 临时查看的东西(diff、提交详情、搜索)一律弹窗,主布局不动
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
-import { baseName, lastSep, listShells, pathIsDir, relativePath, revealInExplorer, startupFolder, type Entry, type ShellInfo } from "./lib/api";
+import { baseName, lastSep, listShells, pathIsDir, pathKey, relativePath, trimSep, revealInExplorer, startupFolder, type Entry, type ShellInfo } from "./lib/api";
 import { IS_TAURI, listen, setWindowTitle } from "./lib/ipc";
 import { FolderPicker } from "./components/FolderPicker";
 import { Copy, FileText, FolderOpen, SquareTerminal } from "lucide-react";
 import { ContextMenu } from "./components/ContextMenu";
 import { absPath, gitDiscard, gitStage, gitUnstage, type Change } from "./lib/git";
-import { lspStopRoot, openSettings, pathKey } from "./lib/lsp";
 import { emptyView, persistSoon, readPersisted, type Persisted, type ProjectView } from "./lib/state";
 import { applyAppearance, EMPTY as EMPTY_APPEARANCE, loadAppearance, saveAppearance, type Appearance } from "./lib/appearance";
 import { ThemePicker } from "./components/ThemePicker";
@@ -19,18 +18,16 @@ import { useStatusLine } from "./hooks/useStatusLine";
 import { SettingsModal } from "./components/SettingsModal";
 import { t, useLang } from "./lib/i18n";
 import { useGitStatus } from "./hooks/useGitStatus";
-import { useLsp } from "./hooks/useLsp";
 import { slotOf, useTerminals } from "./hooks/useTerminals";
 import { useToasts } from "./hooks/useToasts";
 import type { FileInfo, Jump } from "./components/CodeView";
-import { CodeModal, errorCount } from "./components/CodeModal";
+import { CodeModal } from "./components/CodeModal";
 import { FileTree } from "./components/FileTree";
 import { BranchModal } from "./components/git/BranchModal";
 import { CommitModal } from "./components/git/CommitModal";
 import { RemoteModal } from "./components/git/RemoteModal";
 import { DiffModal } from "./components/git/DiffModal";
 import { GitPanel } from "./components/git/GitPanel";
-import { LspModal, ProblemsModal } from "./components/LspModals";
 import { Confirm } from "./components/Modal";
 import { ProjectList } from "./components/ProjectList";
 import { QuickOpen } from "./components/QuickOpen";
@@ -50,8 +47,6 @@ type ModalState =
   | { kind: "remotes" }
   | { kind: "quickOpen" }
   | { kind: "search" }
-  | { kind: "problems" }
-  | { kind: "lsp" }
   | { kind: "settings" }
   /** back:从设置里点进来的,选完回到设置 */
   | { kind: "theme"; back?: "settings" }
@@ -99,7 +94,6 @@ export function App() {
 
   const { toasts, toast, close: closeToast } = useToasts();
   const git = useGitStatus(root);
-  const lsp = useLsp(root);
   const terms = useTerminals(shells);
   const statusLine = useStatusLine(root, project?.name ?? null, view.activeFile);
 
@@ -148,26 +142,21 @@ export function App() {
 
   // ---------- 项目 ----------
 
-  /** 加一个项目并切过去;已经在列表里就只切过去。选文件夹、拖进窗口、右键菜单「用 Kelpad 打开」都走这里 */
-  const addProjectPath = useCallback(
-    (dir: string) =>
-      update((s) => {
-        const existing = s.projects.find((p) => p.path.toLowerCase() === dir.toLowerCase());
-        if (existing) return { ...s, activeId: existing.id };
-        const p = { id: crypto.randomUUID(), name: baseName(dir), path: dir };
-        return { ...s, projects: [...s.projects, p], activeId: p.id };
-      }),
-    [update],
-  );
-
   const stRef = useRef(st);
   stRef.current = st;
+  /** 刚加、状态还没更新进来的项目(路径键 → id):AI 连着发两个调用时第二个也认得出来,不重复加 */
+  const addedIds = useRef(new Map<string, string>());
 
-  /** MCP 用:项目不在列表里就加上(activate = 顺便切过去),返回项目 id */
+  /**
+   * 项目不在列表里就加上(activate = 顺便切过去),返回项目 id。
+   * 选文件夹、拖进窗口、右键菜单「用 Kelpad 打开」、AI 经 MCP 打开都走这里
+   */
   const ensureProject = useCallback(
-    (path: string, activate: boolean) => {
-      const existing = stRef.current?.projects.find((p) => pathKey(p.path) === pathKey(path));
-      const id = existing?.id ?? crypto.randomUUID();
+    (raw: string, activate: boolean) => {
+      const path = trimSep(raw);
+      const key = pathKey(path);
+      const id = stRef.current?.projects.find((p) => pathKey(p.path) === key)?.id ?? addedIds.current.get(key) ?? crypto.randomUUID();
+      addedIds.current.set(key, id);
       update((s) => {
         const projects = s.projects.some((p) => p.id === id) ? s.projects : [...s.projects, { id, name: baseName(path), path }];
         return { ...s, projects, activeId: activate ? id : s.activeId };
@@ -176,6 +165,8 @@ export function App() {
     },
     [update],
   );
+
+  const addProjectPath = useCallback((dir: string) => void ensureProject(dir, true), [ensureProject]);
 
   const addProject = useCallback(async () => {
     // 网页版选不了服务器上的文件夹,用自己的选择框
@@ -229,7 +220,7 @@ export function App() {
 
   const removeProject = useCallback(
     (id: string) => {
-      const target = st?.projects.find((p) => p.id === id);
+      for (const [key, pid] of addedIds.current) if (pid === id) addedIds.current.delete(key);
       update((s) => {
         const projects = s.projects.filter((p) => p.id !== id);
         const views = { ...s.views };
@@ -237,11 +228,10 @@ export function App() {
         const activeId = s.activeId === id ? (projects[0]?.id ?? null) : s.activeId;
         return { ...s, projects, views, activeId };
       });
-      // 去掉它的终端(组件卸载时结束进程)和语言服务
+      // 去掉它的终端(组件卸载时结束进程)
       terms.drop(id);
-      if (target) void lspStopRoot(target.path);
     },
-    [update, st?.projects, terms.drop],
+    [update, terms.drop],
   );
 
   // ---------- 文件 ----------
@@ -262,7 +252,7 @@ export function App() {
 
   openFileRef.current = openFile;
 
-  /** 打开文件并跳到某一行(搜索结果、问题列表用) */
+  /** 打开文件并跳到某一行(搜索结果、AI 经 MCP 打开用) */
   const openAt = useCallback(
     (path: string, line: number, col: number) => {
       openFile(path);
@@ -471,13 +461,10 @@ export function App() {
         root={project.path}
         openFiles={view.openFiles}
         activeFile={view.activeFile}
-        diagnostics={lsp.diagnostics}
         jump={jump}
-        lspEpoch={lsp.epoch}
         onActivate={(path) => updateView((v) => ({ ...v, activeFile: path }))}
         onCloseFile={closeFile}
         onOpenFile={openFile}
-        onOpenAt={openAt}
         onHide={closeModal}
         onInfo={setFileInfo}
       />
@@ -504,7 +491,6 @@ export function App() {
               activeFile={view.activeFile}
               gitMarks={git.marks}
               gitDirs={git.dirs}
-              errorFiles={lsp.errorFiles}
               onToggle={toggleDir}
               onOpen={openFile}
               onMenu={(entry, x, y) => setTreeMenu({ entry, x, y })}
@@ -512,7 +498,6 @@ export function App() {
           )}
         </aside>
         <Splitter
-          direction="vertical"
           onStart={() => (dragBase.current = st.sidebarWidth)}
           onDrag={(d) => update((s) => ({ ...s, sidebarWidth: clamp(dragBase.current + d, 180, 640) }))}
         />
@@ -550,7 +535,6 @@ export function App() {
                       path,
                       name: baseName(path),
                       title: relativePath(project.path, path),
-                      errors: errorCount(lsp.diagnostics.get(pathKey(path))),
                     }))
                   : undefined
               }
@@ -583,7 +567,6 @@ export function App() {
         {project && st.gitOpen && (
           <>
             <Splitter
-              direction="vertical"
               onStart={() => (dragBase.current = st.gitWidth)}
               onDrag={(d) => update((s) => ({ ...s, gitWidth: clamp(dragBase.current - d, 240, 720) }))}
             />
@@ -622,13 +605,8 @@ export function App() {
         path={project?.path ?? null}
         git={git.status}
         file={(modal?.kind === "code" || shownFile) && view.activeFile ? fileInfo : null}
-        errors={lsp.counts.errors}
-        warnings={lsp.counts.warnings}
-        servers={lsp.projectServers}
         gitOpen={st.gitOpen}
         onBranches={() => setModal({ kind: "branches" })}
-        onProblems={() => setModal({ kind: "problems" })}
-        onServers={() => setModal({ kind: "lsp" })}
         onToggleGit={() => update((s) => ({ ...s, gitOpen: !s.gitOpen }))}
         onSettings={() => setModal({ kind: "settings" })}
       />
@@ -673,29 +651,6 @@ export function App() {
             closeModal();
             openAt(absPath(project.path, rel), line, col);
           }}
-          onClose={closeModal}
-        />
-      )}
-      {project && modal?.kind === "problems" && (
-        <ProblemsModal
-          files={lsp.projectFiles.map((f) => {
-            // 已经打开的就用打开时的路径,免得大小写不同开出两个标签
-            const path = view.openFiles.find((p) => pathKey(p) === f.key) ?? f.path;
-            return { path, rel: relativePath(project.path, path), diags: f.diags };
-          })}
-          onOpen={(path, line, col) => {
-            closeModal();
-            openAt(path, line, col);
-          }}
-          onClose={closeModal}
-        />
-      )}
-      {modal?.kind === "lsp" && (
-        <LspModal
-          servers={lsp.projectServers}
-          onRestart={(s) => void lsp.restart(s)}
-          onStop={lsp.stop}
-          onSettings={() => void openSettings()}
           onClose={closeModal}
         />
       )}

@@ -139,10 +139,5 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("Kelpad 启动失败")
-        .run(|app, event| {
-            // 关窗口时把语言服务一起结束,别留下没人管的 java/node 进程
-            if let tauri::RunEvent::Exit = event {
-                app.state::<Core>().lsps.kill_all();
-            }
-        });
+        .run(|_, _| {});
 }

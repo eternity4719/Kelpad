@@ -1,9 +1,8 @@
 //! 界面调后端的命令总表:命令名 + JSON 参数(键名和前端传的一样,驼峰)→ JSON 结果。
 //! 桌面版的 `call` 命令和网页版的 `POST /api/call/<命令>` 都转到这里,两边共用一份,加命令只改这儿。
 //! 终端(要往回推输出)和只有桌面版才有的(资源管理器、右键菜单、记事本)不在这里。
-//! 会跑 git、读文件、等语言服务回复,调用方放到阻塞线程上跑。
+//! 会跑 git、读文件、等界面回 MCP 的结果,调用方放到阻塞线程上跑。
 
-use crate::lsp::Lsps;
 use crate::mcp::Mcp;
 use crate::preview::{self, Previews};
 use crate::{Emit, files, git, i18n, settings, store};
@@ -14,7 +13,6 @@ use std::path::PathBuf;
 
 #[derive(Clone)]
 pub struct Core {
-    pub lsps: Lsps,
     pub previews: Previews,
     pub mcp: Mcp,
     /// 设置、界面状态存在哪
@@ -26,7 +24,6 @@ pub struct Core {
 impl Core {
     pub fn new(emit: Emit, config_dir: PathBuf, preview_base: String) -> Self {
         Self {
-            lsps: Lsps::new(emit.clone(), config_dir.clone()),
             previews: Previews::default(),
             mcp: Mcp::new(emit, &config_dir),
             config_dir,
@@ -61,13 +58,6 @@ impl Core {
             "git_checkout" => ok(git::checkout(&a.s("root")?, &a.s("name")?, a.get("create")?)?),
             "git_remotes" => ok(git::remotes(&a.s("root")?)?),
 
-            "lsp_open" => ok(self.lsps.open(&a.s("root")?, &a.s("path")?, &a.s("text")?)),
-            "lsp_change" => ok(self.lsps.change(&a.s("root")?, &a.s("path")?, &a.s("text")?)),
-            "lsp_close" => ok(self.lsps.close(&a.s("root")?, &a.s("path")?)),
-            "lsp_request" => ok(self.lsps.request(&a.s("root")?, &a.s("path")?, &a.s("method")?, a.get("line")?, a.get("character")?)?),
-            "lsp_list" => ok(self.lsps.list()),
-            "lsp_stop" => ok(self.lsps.stop(&a.s("key")?)),
-            "lsp_stop_root" => ok(self.lsps.stop_root(&a.s("root")?)),
 
             "list_shells" => ok(crate::pty::list_shells()),
 

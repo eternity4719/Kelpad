@@ -14,7 +14,6 @@ type Props = {
   /** 里面有改动的文件夹(小写绝对路径) */
   gitDirs: Set<string>;
   /** 有报错的文件(小写绝对路径) */
-  errorFiles: Set<string>;
   onToggle: (path: string) => void;
   onOpen: (path: string) => void;
   /** 右键一个文件或文件夹(x、y 是鼠标位置) */
@@ -37,7 +36,7 @@ function FileIcon({ name }: { name: string }) {
   return <File size={15} className="fi" />;
 }
 
-export function FileTree({ root, rootName, expanded, activeFile, gitMarks, gitDirs, errorFiles, onToggle, onOpen, onMenu }: Props) {
+export function FileTree({ root, rootName, expanded, activeFile, gitMarks, gitDirs, onToggle, onOpen, onMenu }: Props) {
   const menu = (e: React.MouseEvent, entry: Entry) => {
     e.preventDefault();
     onMenu(entry, e.clientX, e.clientY);
@@ -114,11 +113,10 @@ export function FileTree({ root, rootName, expanded, activeFile, gitMarks, gitDi
           </div>
         );
       }
-      const hasError = errorFiles.has(key);
       return (
         <div
           key={e.path}
-          className={`tree-row${e.path === activeFile ? " active" : ""}${mark ? ` git-${mark}` : ""}${hasError ? " has-error" : ""}`}
+          className={`tree-row${e.path === activeFile ? " active" : ""}${mark ? ` git-${mark}` : ""}`}
           style={pad}
           onClick={() => onOpen(e.path)}
           onContextMenu={(ev) => menu(ev, e)}

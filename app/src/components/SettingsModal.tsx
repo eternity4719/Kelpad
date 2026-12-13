@@ -1,9 +1,9 @@
 // 设置弹窗,分几段:外观(主题、语言)、字体和字号(界面文字 / 代码窗 / 终端各一行)、AI 接入(MCP)、其他。
-// 改了立刻生效,停手半秒自动保存;Git、语言服务这些不常改的还是手写 settings.json,这里留个按钮用记事本打开
+// 改了立刻生效,停手半秒自动保存;Git 远端参数、自定义状态栏这些不常改的还是手写 settings.json,这里留个按钮用记事本打开
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Copy, FileJson, Minus, Moon, Plus, RotateCcw, Sun } from "lucide-react";
 import { applyAppearance, DEFAULTS, EMPTY, LIMITS, listFonts, saveAppearance, type Appearance } from "../lib/appearance";
-import { openSettings } from "../lib/lsp";
+import { openSettings } from "../lib/api";
 import { FontPicker } from "./FontPicker";
 import { LANG_OPTIONS, t } from "../lib/i18n";
 import { contextMenuEnabled, setContextMenu } from "../lib/api";
@@ -81,7 +81,7 @@ export function SettingsModal({ initial, onChange, onError, onPickTheme, onClose
   const theme = themeById(a.theme);
 
   const actions = IS_TAURI && (
-    <button className="ghost-btn small" onClick={() => void openSettings()} title={t("Git 远端参数、语言服务这些在 settings.json 里手写")}>
+    <button className="ghost-btn small" onClick={() => void openSettings()} title={t("Git 远端参数、自定义状态栏这些在 settings.json 里手写")}>
       <FileJson size={14} /> {t("编辑 settings.json")}
     </button>
   );

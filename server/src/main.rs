@@ -40,7 +40,7 @@ fn version() -> String {
 pub struct App {
     core: Core,
     auth: Auth,
-    /// 语言服务的报错、状态推给所有开着的网页(已经转成要发的 JSON 文本)
+    /// 要推给所有开着的网页的事件(MCP 调用,已经转成要发的 JSON 文本)
     events: broadcast::Sender<String>,
     workspace: String,
     preview_port: u16,
@@ -102,7 +102,6 @@ async fn main() {
     if let Err(e) = axum::serve(listener, router).with_graceful_shutdown(shutdown_signal()).await {
         error!("网页服务出错:{e}");
     }
-    app.core.lsps.kill_all();
 }
 
 /// Ctrl+C 或者 docker stop 发的 SIGTERM
