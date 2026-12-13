@@ -1,24 +1,55 @@
 mod files;
+mod git;
+mod lsp;
+mod proc;
 mod pty;
+mod settings;
 mod store;
 
 pub fn run() {
+    proc::contain_children();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(pty::Ptys::default())
+        .manage(lsp::Lsps::default())
         .invoke_handler(tauri::generate_handler![
             files::list_dir,
             files::read_file,
             files::file_mtime,
-            files::git_branch,
+            files::list_files,
+            files::search_text,
+            git::git_status,
+            git::git_versions,
+            git::git_stage,
+            git::git_unstage,
+            git::git_discard,
+            git::git_commit,
+            git::git_remote,
+            git::git_log,
+            git::git_commit_detail,
+            git::git_branches,
+            git::git_checkout,
+            lsp::lsp_open,
+            lsp::lsp_change,
+            lsp::lsp_close,
+            lsp::lsp_list,
+            lsp::lsp_stop,
+            lsp::lsp_stop_root,
             pty::list_shells,
             pty::pty_spawn,
             pty::pty_write,
             pty::pty_resize,
             pty::pty_kill,
+            settings::open_settings,
             store::load_state,
             store::save_state,
         ])
-        .run(tauri::generate_context!())
-        .expect("Kelpad 启动失败");
+        .build(tauri::generate_context!())
+        .expect("Kelpad 启动失败")
+        .run(|app, event| {
+            // 关窗口时把语言服务一起结束,别留下没人管的 java/node 进程
+            if let tauri::RunEvent::Exit = event {
+                lsp::kill_all(app);
+            }
+        });
 }

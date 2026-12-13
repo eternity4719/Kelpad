@@ -24,6 +24,11 @@ base64 = "0.22"
 parking_lot = "0.12"
 # 看代码时认 GBK(bat 脚本)和带 BOM 的 UTF-16
 encoding_rs = "0.8"
+# Ctrl+P 和全项目搜索:按 .gitignore 遍历(ripgrep 同一套)
+ignore = "0.4"
+regex = "1"
+# 把自己放进作业对象:Kelpad 不管怎么退出(包括崩溃、被强杀),起的语言服务都跟着结束
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_JobObjects", "Win32_System_Threading"] }
 
 [profile.release]
 lto = true

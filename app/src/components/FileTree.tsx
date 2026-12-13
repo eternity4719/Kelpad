@@ -8,6 +8,12 @@ type Props = {
   rootName: string;
   expanded: string[];
   activeFile: string | null;
+  /** Git 改动:小写绝对路径 → 状态字母(M/A/D/U/R) */
+  gitMarks: Map<string, string>;
+  /** 里面有改动的文件夹(小写绝对路径) */
+  gitDirs: Set<string>;
+  /** 有报错的文件(小写绝对路径) */
+  errorFiles: Set<string>;
   onToggle: (path: string) => void;
   onOpen: (path: string) => void;
 };
@@ -28,7 +34,7 @@ function FileIcon({ name }: { name: string }) {
   return <File size={15} className="fi" />;
 }
 
-export function FileTree({ root, rootName, expanded, activeFile, onToggle, onOpen }: Props) {
+export function FileTree({ root, rootName, expanded, activeFile, gitMarks, gitDirs, errorFiles, onToggle, onOpen }: Props) {
   const [children, setChildren] = useState<Record<string, Entry[]>>({});
   const [error, setError] = useState<string | null>(null);
   const loaded = useRef<Record<string, string>>({});
@@ -77,23 +83,29 @@ export function FileTree({ root, rootName, expanded, activeFile, onToggle, onOpe
     if (!list) return null;
     return list.map((e) => {
       const pad = { paddingLeft: 10 + depth * 14 };
+      const key = e.path.toLowerCase();
+      const mark = gitMarks.get(key);
       if (e.dir) {
         const open = expandedSet.has(e.path);
+        // 没跟踪的整个文件夹 git 只报文件夹本身
+        const dirClass = mark ? ` git-${mark}` : gitDirs.has(key) ? " git-dir" : "";
         return (
           <div key={e.path}>
-            <div className="tree-row" style={pad} onClick={() => onToggle(e.path)} title={e.path}>
+            <div className={`tree-row${dirClass}`} style={pad} onClick={() => onToggle(e.path)} title={e.path}>
               <ChevronRight size={14} className={`chevron${open ? " open" : ""}`} />
               {open ? <FolderOpen size={15} className="fi fi-folder" /> : <Folder size={15} className="fi fi-folder" />}
               <span className="tree-name">{e.name}</span>
+              {!mark && gitDirs.has(key) && <span className="tree-dot" />}
             </div>
             {open && renderLevel(e.path, depth + 1)}
           </div>
         );
       }
+      const hasError = errorFiles.has(key);
       return (
         <div
           key={e.path}
-          className={`tree-row${e.path === activeFile ? " active" : ""}`}
+          className={`tree-row${e.path === activeFile ? " active" : ""}${mark ? ` git-${mark}` : ""}${hasError ? " has-error" : ""}`}
           style={pad}
           onClick={() => onOpen(e.path)}
           title={e.path}
@@ -101,6 +113,7 @@ export function FileTree({ root, rootName, expanded, activeFile, onToggle, onOpe
           <span className="chevron-space" />
           <FileIcon name={e.name} />
           <span className="tree-name">{e.name}</span>
+          {mark && <span className="tree-mark">{mark}</span>}
         </div>
       );
     });

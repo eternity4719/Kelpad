@@ -1,0 +1,68 @@
+// 提交历史:左边分支线,右边提交说明、分支标签、作者和时间。点一条弹出提交详情
+import { useMemo } from "react";
+import { buildGraph, LANE_COLORS, type GraphRow } from "../../lib/graph";
+import { relativeTime, type Commit } from "../../lib/git";
+
+const ROW = 26;
+const LANE = 12;
+const PAD = 8;
+const x = (lane: number) => PAD + lane * LANE;
+const color = (lane: number) => LANE_COLORS[lane % LANE_COLORS.length];
+
+function GraphCell({ row, width }: { row: GraphRow; width: number }) {
+  const mid = ROW / 2;
+  return (
+    <svg className="graph-cell" width={width} height={ROW}>
+      {row.top.map((s, i) => (
+        <path key={`t${i}`} d={`M${x(s.from)} 0 C${x(s.from)} ${mid / 2} ${x(s.to)} ${mid / 2} ${x(s.to)} ${mid}`} stroke={color(s.from)} />
+      ))}
+      {row.bottom.map((s, i) => (
+        <path
+          key={`b${i}`}
+          d={`M${x(s.from)} ${mid} C${x(s.from)} ${mid + mid / 2} ${x(s.to)} ${mid + mid / 2} ${x(s.to)} ${ROW}`}
+          stroke={color(s.to)}
+        />
+      ))}
+      <circle cx={x(row.lane)} cy={mid} r={4} fill={color(row.lane)} />
+    </svg>
+  );
+}
+
+function RefBadge({ name }: { name: string }) {
+  const head = name.startsWith("HEAD -> ");
+  const label = head ? name.slice(8) : name;
+  const kind = label.startsWith("tag: ") ? "tag" : label.includes("/") ? "remote" : "local";
+  return <span className={`ref ref-${kind}${head ? " ref-head" : ""}`}>{label.replace(/^tag: /, "")}</span>;
+}
+
+export function HistoryList({ commits, onOpen }: { commits: Commit[]; onOpen: (hash: string) => void }) {
+  const { rows, maxLanes } = useMemo(() => buildGraph(commits), [commits]);
+  const width = PAD * 2 + (Math.min(maxLanes, 10) - 1) * LANE;
+
+  if (commits.length === 0) return <div className="panel-empty">还没有提交</div>;
+
+  return (
+    <div className="history">
+      {commits.map((c, i) => (
+        <div key={c.hash} className="history-row" onClick={() => onOpen(c.hash)} title={`${c.hash.slice(0, 8)} · ${c.author}`}>
+          <GraphCell row={rows[i]} width={width} />
+          <div className="history-text">
+            {c.refs.length > 0 && (
+              <span className="history-refs">
+                {c.refs
+                  .filter((r) => r !== "HEAD" && !r.endsWith("/HEAD"))
+                  .map((r) => (
+                    <RefBadge key={r} name={r} />
+                  ))}
+              </span>
+            )}
+            <span className="history-subject">{c.subject}</span>
+            <span className="history-meta">
+              {c.author} · {relativeTime(c.time)}
+            </span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

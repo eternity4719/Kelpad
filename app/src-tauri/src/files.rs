@@ -43,6 +43,101 @@ pub enum FileContent {
     TooLarge { size: u64 },
 }
 
+/// 整个项目的文件列表(相对路径),给 Ctrl+P 快速打开用;遵守 .gitignore,不进 .git
+#[tauri::command]
+pub async fn list_files(root: String) -> Result<Vec<String>, String> {
+    crate::git::blocking(move || {
+        let base = Path::new(&root);
+        let mut out = Vec::new();
+        for entry in walker(&root).build().filter_map(Result::ok) {
+            if !entry.file_type().is_some_and(|t| t.is_file()) {
+                continue;
+            }
+            let Ok(rel) = entry.path().strip_prefix(base) else {
+                continue;
+            };
+            out.push(rel.to_string_lossy().into_owned());
+            if out.len() >= MAX_LIST {
+                break;
+            }
+        }
+        Ok(out)
+    })
+    .await
+}
+
+const MAX_LIST: usize = 100_000;
+const MAX_HITS: usize = 2000;
+const MAX_SEARCH_BYTES: u64 = 2 * 1024 * 1024;
+
+/// 遵守 .gitignore 的遍历器;隐藏文件照样进(.github、.claude 这类常要搜),只跳过 .git
+fn walker(root: &str) -> ignore::WalkBuilder {
+    let mut b = ignore::WalkBuilder::new(root);
+    b.hidden(false).git_global(false).require_git(false).filter_entry(|e| e.file_name() != ".git");
+    b
+}
+
+#[derive(Serialize)]
+pub struct Hit {
+    path: String,
+    line: usize,
+    col: usize,
+    /// 命中的长度(UTF-16),界面上高亮用
+    len: usize,
+    text: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchResult {
+    hits: Vec<Hit>,
+    truncated: bool,
+}
+
+/// 全项目搜索。regex = false 时按字面量找;每个命中给行号、列号(UTF-16,和编辑器一致)和那一行
+#[tauri::command]
+pub async fn search_text(root: String, query: String, regex: bool, case_sensitive: bool) -> Result<SearchResult, String> {
+    crate::git::blocking(move || {
+        let pattern = if regex { query.clone() } else { regex::escape(&query) };
+        let re = regex::RegexBuilder::new(&pattern)
+            .case_insensitive(!case_sensitive)
+            .build()
+            .map_err(|e| format!("正则写错了:{e}"))?;
+        let base = Path::new(&root);
+        let mut hits = Vec::new();
+        for entry in walker(&root).build().filter_map(Result::ok) {
+            if !entry.file_type().is_some_and(|t| t.is_file()) {
+                continue;
+            }
+            if entry.metadata().map(|m| m.len() > MAX_SEARCH_BYTES).unwrap_or(true) {
+                continue;
+            }
+            let Ok(bytes) = fs::read(entry.path()) else {
+                continue;
+            };
+            if is_binary(&bytes) {
+                continue;
+            }
+            let (text, _) = decode_text(&bytes);
+            let rel = entry.path().strip_prefix(base).unwrap_or(entry.path()).to_string_lossy().into_owned();
+            for (i, line) in text.lines().enumerate() {
+                let Some(m) = re.find(line) else {
+                    continue;
+                };
+                let col = line[..m.start()].encode_utf16().count();
+                let len = m.as_str().encode_utf16().count();
+                let shown: String = line.chars().take(300).collect();
+                hits.push(Hit { path: rel.clone(), line: i + 1, col, len, text: shown });
+                if hits.len() >= MAX_HITS {
+                    return Ok(SearchResult { hits, truncated: true });
+                }
+            }
+        }
+        Ok(SearchResult { hits, truncated: false })
+    })
+    .await
+}
+
 #[tauri::command]
 pub fn read_file(path: String) -> Result<FileContent, String> {
     let meta = fs::metadata(&path).map_err(|e| format!("读不了 {path}:{e}"))?;
@@ -51,32 +146,36 @@ pub fn read_file(path: String) -> Result<FileContent, String> {
         return Ok(FileContent::TooLarge { size });
     }
     let bytes = fs::read(&path).map_err(|e| format!("读不了 {path}:{e}"))?;
-    let mtime = mtime_of(&meta);
-    let Some((text, encoding)) = decode(&bytes) else {
+    if is_binary(&bytes) {
         return Ok(FileContent::Binary { size });
-    };
-    Ok(FileContent::Text { text, mtime, encoding })
+    }
+    let (text, encoding) = decode_text(&bytes);
+    Ok(FileContent::Text { text, mtime: mtime_of(&meta), encoding })
 }
 
-/// 按 BOM → UTF-8 → GBK 的顺序认编码;前 8 KB 里有 NUL 又没有 UTF-16 BOM 的当二进制
-fn decode(bytes: &[u8]) -> Option<(String, &'static str)> {
+/// 前 8 KB 里有 NUL、又没有 UTF-16 BOM 的当二进制
+pub fn is_binary(bytes: &[u8]) -> bool {
+    if encoding_rs::Encoding::for_bom(bytes).is_some() {
+        return false;
+    }
+    bytes[..bytes.len().min(8192)].contains(&0)
+}
+
+/// 按 BOM → UTF-8 → GBK 的顺序认编码
+pub fn decode_text(bytes: &[u8]) -> (String, &'static str) {
     if let Some((enc, bom_len)) = encoding_rs::Encoding::for_bom(bytes) {
         let (text, _) = enc.decode_without_bom_handling(&bytes[bom_len..]);
-        return Some((text.into_owned(), enc.name()));
-    }
-    let head = &bytes[..bytes.len().min(8192)];
-    if head.contains(&0) {
-        return None;
+        return (text.into_owned(), enc.name());
     }
     if let Ok(text) = std::str::from_utf8(bytes) {
-        return Some((text.to_owned(), "UTF-8"));
+        return (text.to_owned(), "UTF-8");
     }
     let (text, _, had_errors) = encoding_rs::GBK.decode(bytes);
     if had_errors {
         // GBK 也解不通就按 UTF-8 硬解,坏字节显示成 �
-        return Some((String::from_utf8_lossy(bytes).into_owned(), "UTF-8"));
+        return (String::from_utf8_lossy(bytes).into_owned(), "UTF-8");
     }
-    Some((text.into_owned(), "GBK"))
+    (text.into_owned(), "GBK")
 }
 
 fn mtime_of(meta: &fs::Metadata) -> u64 {
@@ -91,24 +190,4 @@ fn mtime_of(meta: &fs::Metadata) -> u64 {
 #[tauri::command]
 pub fn file_mtime(path: String) -> Option<u64> {
     fs::metadata(path).ok().map(|m| mtime_of(&m))
-}
-
-/// 当前分支名,直接读 `.git/HEAD`,不起 git 进程。分离头指针时返回提交号前 7 位,不是 git 仓库返回 None。
-#[tauri::command]
-pub fn git_branch(path: String) -> Option<String> {
-    let dot_git = Path::new(&path).join(".git");
-    // worktree 和子模块的 .git 是个文件,里面写着 `gitdir: <真正的目录>`
-    let git_dir = if dot_git.is_file() {
-        let pointer = fs::read_to_string(&dot_git).ok()?;
-        let target = pointer.trim().strip_prefix("gitdir:")?.trim().to_owned();
-        Path::new(&path).join(target)
-    } else {
-        dot_git
-    };
-    let head = fs::read_to_string(git_dir.join("HEAD")).ok()?;
-    let head = head.trim();
-    if let Some(branch) = head.strip_prefix("ref: refs/heads/") {
-        return Some(branch.to_owned());
-    }
-    Some(head.chars().take(7).collect())
 }

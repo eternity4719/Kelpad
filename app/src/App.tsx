@@ -1,31 +1,55 @@
-// 整个窗口:左边项目列表 + 目录树,中间上面看代码、下面终端,最底下状态栏。
-// 每个项目各有一套打开的文件和终端,切项目只换显示,终端进程不停
+// 整个窗口:左边项目列表 + 目录树,中间上面看代码、下面终端,右边 Git 面板,最底下状态栏。
+// 每个项目各有一套打开的文件和终端,切项目只换显示,终端进程不停。
+// 临时查看的东西(diff、提交详情、搜索、问题列表)一律弹窗,主布局不动
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
-import { baseName, gitBranch, listShells, type ShellInfo } from "./lib/api";
+import { baseName, listShells, relativePath, type ShellInfo } from "./lib/api";
+import { absPath, gitDiscard, gitStage, gitUnstage, type Change } from "./lib/git";
+import { lspStopRoot, openSettings, pathKey } from "./lib/lsp";
 import { emptyView, persistSoon, readPersisted, type Persisted, type ProjectView } from "./lib/state";
-import type { FileInfo } from "./components/CodeView";
+import { useGitStatus } from "./hooks/useGitStatus";
+import { useLsp } from "./hooks/useLsp";
+import { slotOf, useTerminals } from "./hooks/useTerminals";
+import { useToasts } from "./hooks/useToasts";
+import type { FileInfo, Jump } from "./components/CodeView";
 import { EditorPane } from "./components/EditorPane";
 import { FileTree } from "./components/FileTree";
+import { BranchModal } from "./components/git/BranchModal";
+import { CommitModal } from "./components/git/CommitModal";
+import { DiffModal } from "./components/git/DiffModal";
+import { GitPanel } from "./components/git/GitPanel";
+import { LspModal, ProblemsModal } from "./components/LspModals";
+import { Confirm } from "./components/Modal";
 import { ProjectList } from "./components/ProjectList";
+import { QuickOpen } from "./components/QuickOpen";
+import { SearchModal } from "./components/SearchModal";
 import { Splitter } from "./components/Splitter";
 import { StatusBar } from "./components/StatusBar";
-import { TerminalPane, type TermTab } from "./components/TerminalPane";
+import { TerminalPane } from "./components/TerminalPane";
 import { TerminalView } from "./components/TerminalView";
+import { Toasts } from "./components/Toasts";
 import { Welcome } from "./components/Welcome";
 
-type ProjectTerms = { tabs: TermTab[]; active: number | null };
+type ModalState =
+  | { kind: "diff"; change: Change }
+  | { kind: "commit"; hash: string }
+  | { kind: "branches" }
+  | { kind: "quickOpen" }
+  | { kind: "search" }
+  | { kind: "problems" }
+  | { kind: "lsp" }
+  | { kind: "confirm"; title: string; message: React.ReactNode; confirmText: string; onConfirm: () => void }
+  | null;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 export function App() {
   const [st, setSt] = useState<Persisted | null>(null);
   const [shells, setShells] = useState<ShellInfo[]>([]);
-  const [terms, setTerms] = useState<Record<string, ProjectTerms>>({});
-  const [branch, setBranch] = useState<string | null>(null);
   const [fileInfo, setFileInfo] = useState<FileInfo | null>(null);
-  const nextTermId = useRef(1);
+  const [modal, setModal] = useState<ModalState>(null);
+  const [jump, setJump] = useState<{ path: string; jump: Jump } | null>(null);
   const centerRef = useRef<HTMLDivElement>(null);
   const dragBase = useRef(0);
 
@@ -39,7 +63,13 @@ export function App() {
   }, [st]);
 
   const project = st?.projects.find((p) => p.id === st.activeId) ?? null;
+  const root = project?.path ?? null;
   const view: ProjectView = (project && st?.views[project.id]) || emptyView();
+
+  const { toasts, toast, close: closeToast } = useToasts();
+  const git = useGitStatus(root);
+  const lsp = useLsp(root);
+  const terms = useTerminals(shells);
 
   const update = useCallback((fn: (s: Persisted) => Persisted) => setSt((s) => (s ? fn(s) : s)), []);
 
@@ -56,60 +86,15 @@ export function App() {
     void getCurrentWindow().setTitle(project ? `${project.name} — Kelpad` : "Kelpad");
   }, [project?.id, project?.name]);
 
-  // 分支名直接读 .git/HEAD,很便宜,隔几秒读一次(终端里 git checkout 了能跟上)
-  useEffect(() => {
-    setBranch(null);
-    if (!project) return;
-    const read = () => void gitBranch(project.path).then(setBranch);
-    read();
-    const timer = window.setInterval(read, 3000);
-    return () => window.clearInterval(timer);
-  }, [project?.path]);
-
   useEffect(() => {
     if (!view.activeFile) setFileInfo(null);
   }, [view.activeFile]);
 
-  // ---------- 终端 ----------
-
-  const newTerminal = useCallback(
-    (shellId?: string) => {
-      if (!st?.activeId || shells.length === 0) return;
-      const pid = st.activeId;
-      const shell = shells.find((s) => s.id === shellId) ?? shells[0];
-      const id = nextTermId.current++;
-      setTerms((prev) => {
-        const cur = prev[pid] ?? { tabs: [], active: null };
-        return { ...prev, [pid]: { tabs: [...cur.tabs, { id, shell: shell.id, label: shell.label }], active: id } };
-      });
-    },
-    [st?.activeId, shells],
-  );
-
-  const closeTerminal = useCallback((pid: string, id: number) => {
-    setTerms((prev) => {
-      const cur = prev[pid];
-      if (!cur) return prev;
-      const idx = cur.tabs.findIndex((t) => t.id === id);
-      const tabs = cur.tabs.filter((t) => t.id !== id);
-      const active = cur.active === id ? (tabs[Math.min(idx, tabs.length - 1)]?.id ?? null) : cur.active;
-      return { ...prev, [pid]: { tabs, active } };
-    });
-  }, []);
-
-  const patchTerminal = useCallback((pid: string, id: number, patch: Partial<TermTab>) => {
-    setTerms((prev) => {
-      const cur = prev[pid];
-      if (!cur) return prev;
-      return { ...prev, [pid]: { ...cur, tabs: cur.tabs.map((t) => (t.id === id ? { ...t, ...patch } : t)) } };
-    });
-  }, []);
-
   // 第一次切到某个项目时给它开一个终端
   useEffect(() => {
-    if (!project || shells.length === 0 || terms[project.id]) return;
-    newTerminal();
-  }, [project?.id, shells, terms, newTerminal]);
+    if (!project || shells.length === 0 || terms.terms[project.id]) return;
+    terms.open(project.id);
+  }, [project?.id, shells, terms.terms, terms.open]);
 
   // ---------- 项目 ----------
 
@@ -126,6 +111,7 @@ export function App() {
 
   const removeProject = useCallback(
     (id: string) => {
+      const target = st?.projects.find((p) => p.id === id);
       update((s) => {
         const projects = s.projects.filter((p) => p.id !== id);
         const views = { ...s.views };
@@ -133,14 +119,11 @@ export function App() {
         const activeId = s.activeId === id ? (projects[0]?.id ?? null) : s.activeId;
         return { ...s, projects, views, activeId };
       });
-      // 去掉它的终端,组件卸载时会结束进程
-      setTerms((prev) => {
-        const next = { ...prev };
-        delete next[id];
-        return next;
-      });
+      // 去掉它的终端(组件卸载时结束进程)和语言服务
+      terms.drop(id);
+      if (target) void lspStopRoot(target.path);
     },
-    [update],
+    [update, st?.projects, terms.drop],
   );
 
   // ---------- 文件 ----------
@@ -154,6 +137,17 @@ export function App() {
       })),
     [updateView],
   );
+
+  /** 打开文件并跳到某一行(搜索结果、问题列表用) */
+  const openAt = useCallback(
+    (path: string, line: number, col: number) => {
+      openFile(path);
+      setJump({ path, jump: { line, col, nonce: Date.now() } });
+    },
+    [openFile],
+  );
+
+  const openRel = useCallback((rel: string) => root && openFile(absPath(root, rel)), [root, openFile]);
 
   const closeFile = useCallback(
     (path: string) =>
@@ -175,17 +169,97 @@ export function App() {
     [updateView],
   );
 
+  // ---------- Git 操作(面板和 diff 弹窗共用) ----------
+
+  const stage = useCallback(
+    async (changes: Change[]) => {
+      if (!root) return;
+      try {
+        await gitStage(root, changes.map((c) => c.path));
+      } catch (e) {
+        toast("error", "暂存失败", String(e));
+      }
+      git.refresh();
+    },
+    [root, toast, git.refresh],
+  );
+
+  const unstage = useCallback(
+    async (changes: Change[]) => {
+      if (!root) return;
+      try {
+        await gitUnstage(root, changes.map((c) => c.path));
+      } catch (e) {
+        toast("error", "取消暂存失败", String(e));
+      }
+      git.refresh();
+    },
+    [root, toast, git.refresh],
+  );
+
+  const discard = useCallback(
+    (changes: Change[]) => {
+      if (!root) return;
+      const untracked = changes.filter((c) => c.untracked).map((c) => c.path);
+      const tracked = changes.filter((c) => !c.untracked).map((c) => c.path);
+      const what = changes.length === 1 ? changes[0].path : `${changes.length} 个文件`;
+      setModal({
+        kind: "confirm",
+        title: "撤销改动",
+        confirmText: "撤销",
+        message: (
+          <>
+            <p>
+              确定撤销 <b>{what}</b> 的改动吗?撤销后找不回来。
+            </p>
+            {untracked.length > 0 && <p className="error-text">其中 {untracked.length} 个是新文件,会直接删掉。</p>}
+          </>
+        ),
+        onConfirm: async () => {
+          try {
+            await gitDiscard(root, tracked, untracked);
+            toast("ok", "已撤销", what);
+          } catch (e) {
+            toast("error", "撤销失败", String(e));
+          }
+          git.refresh();
+        },
+      });
+    },
+    [root, toast, git.refresh],
+  );
+
   // ---------- 快捷键 ----------
+
+  const termState = project ? terms.terms[project.id] : undefined;
 
   useEffect(() => {
     // 捕获阶段先拦,xterm 就收不到这些组合键
     const onKey = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
       const inTerminal = (document.activeElement as HTMLElement | null)?.closest(".terminal-host") != null;
-      if (e.ctrlKey && e.shiftKey && key === "t") {
+      const take = () => {
         e.preventDefault();
         e.stopPropagation();
-        newTerminal();
+      };
+      if (e.ctrlKey && e.shiftKey && key === "t" && project) {
+        take();
+        terms.open(project.id);
+        return;
+      }
+      if (e.ctrlKey && e.shiftKey && key === "f" && project) {
+        take();
+        setModal({ kind: "search" });
+        return;
+      }
+      if (e.ctrlKey && e.shiftKey && key === "g") {
+        take();
+        update((s) => ({ ...s, gitOpen: !s.gitOpen }));
+        return;
+      }
+      if (e.ctrlKey && !e.shiftKey && key === "p" && project) {
+        take();
+        setModal({ kind: "quickOpen" });
         return;
       }
       if (e.ctrlKey && !e.shiftKey && key === "w" && !inTerminal) {
@@ -198,7 +272,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [newTerminal, closeFile, view.activeFile]);
+  }, [project, terms.open, closeFile, view.activeFile, update]);
 
   useEffect(() => {
     if (!import.meta.env.PROD) return;
@@ -209,7 +283,8 @@ export function App() {
 
   if (!st) return <div className="app loading" />;
 
-  const projectTerms = project ? terms[project.id] : undefined;
+  const closeModal = () => setModal(null);
+  const toastError = (title: string, detail: string) => toast("error", title, detail);
 
   return (
     <div className="app">
@@ -228,6 +303,9 @@ export function App() {
               rootName={project.name}
               expanded={view.expanded}
               activeFile={view.activeFile}
+              gitMarks={git.marks}
+              gitDirs={git.dirs}
+              errorFiles={lsp.errorFiles}
               onToggle={toggleDir}
               onOpen={openFile}
             />
@@ -247,6 +325,9 @@ export function App() {
                 root={project.path}
                 openFiles={view.openFiles}
                 activeFile={view.activeFile}
+                diagnostics={lsp.diagnostics}
+                jump={jump}
+                lspEpoch={lsp.epoch}
                 onActivate={(path) => updateView((v) => ({ ...v, activeFile: path }))}
                 onClose={closeFile}
                 onInfo={setFileInfo}
@@ -264,21 +345,19 @@ export function App() {
             />
           )}
           {/* 终端区一直挂着(没项目时藏起来),里面所有项目的终端都在,只显示当前这个 */}
-          <div
-            className="terminal-wrap"
-            style={{ flex: `${1 - st.editorRatio} 1 0`, display: project ? "flex" : "none" }}
-          >
+          <div className="terminal-wrap" style={{ flex: `${1 - st.editorRatio} 1 0`, display: project ? "flex" : "none" }}>
             <TerminalPane
-              tabs={projectTerms?.tabs ?? []}
-              activeId={projectTerms?.active ?? null}
+              tabs={termState?.tabs ?? []}
+              activeId={termState?.active ?? null}
+              splitId={termState?.split ?? null}
+              focusedId={termState?.focused ?? null}
               shells={shells}
-              onActivate={(id) =>
-                project && setTerms((prev) => ({ ...prev, [project.id]: { ...prev[project.id], active: id } }))
-              }
-              onNew={newTerminal}
-              onClose={(id) => project && closeTerminal(project.id, id)}
+              onActivate={(id) => project && terms.activate(project.id, id)}
+              onNew={(shell) => project && terms.open(project.id, shell)}
+              onClose={(id) => project && terms.close(project.id, id)}
+              onToggleSplit={() => project && terms.toggleSplit(project.id)}
             >
-              {Object.entries(terms).flatMap(([pid, pt]) => {
+              {Object.entries(terms.terms).flatMap(([pid, pt]) => {
                 const owner = st.projects.find((p) => p.id === pid);
                 if (!owner) return [];
                 return pt.tabs.map((tab) => (
@@ -287,18 +366,131 @@ export function App() {
                     id={tab.id}
                     shell={tab.shell}
                     cwd={owner.path}
-                    visible={pid === st.activeId && pt.active === tab.id}
+                    slot={slotOf(pt, tab.id, pid === st.activeId)}
                     // 正常退出(敲了 exit)直接关掉标签,出错退出留着让人看输出
-                    onExit={(code) => (code === 0 ? closeTerminal(pid, tab.id) : patchTerminal(pid, tab.id, { exited: true }))}
-                    onTitle={(title) => patchTerminal(pid, tab.id, { title })}
+                    onExit={(code) => (code === 0 ? terms.close(pid, tab.id) : terms.update(pid, tab.id, { exited: true }))}
+                    onTitle={(title) => terms.update(pid, tab.id, { title })}
+                    onFocus={() => terms.focus(pid, tab.id)}
                   />
                 ));
               })}
             </TerminalPane>
           </div>
         </div>
+        {project && st.gitOpen && (
+          <>
+            <Splitter
+              direction="vertical"
+              onStart={() => (dragBase.current = st.gitWidth)}
+              onDrag={(d) => update((s) => ({ ...s, gitWidth: clamp(dragBase.current - d, 240, 720) }))}
+            />
+            <aside className="git-side" style={{ width: st.gitWidth }}>
+              <GitPanel
+                root={project.path}
+                status={git.status}
+                refresh={git.refresh}
+                onOpenChange={(change) => setModal({ kind: "diff", change })}
+                onOpenCommit={(hash) => setModal({ kind: "commit", hash })}
+                onBranches={() => setModal({ kind: "branches" })}
+                onStage={stage}
+                onUnstage={unstage}
+                onDiscard={discard}
+                onOpenFile={openRel}
+                toast={toast}
+                historyAll={st.historyAll}
+                setHistoryAll={(v) => update((s) => ({ ...s, historyAll: v }))}
+              />
+            </aside>
+          </>
+        )}
       </div>
-      <StatusBar path={project?.path ?? null} branch={branch} file={view.activeFile ? fileInfo : null} />
+      <StatusBar
+        path={project?.path ?? null}
+        git={git.status}
+        file={view.activeFile ? fileInfo : null}
+        errors={lsp.counts.errors}
+        warnings={lsp.counts.warnings}
+        servers={lsp.projectServers}
+        gitOpen={st.gitOpen}
+        onBranches={() => setModal({ kind: "branches" })}
+        onProblems={() => setModal({ kind: "problems" })}
+        onServers={() => setModal({ kind: "lsp" })}
+        onToggleGit={() => update((s) => ({ ...s, gitOpen: !s.gitOpen }))}
+        onSettings={() => void openSettings()}
+      />
+
+      {project && modal?.kind === "diff" && (
+        <DiffModal
+          root={project.path}
+          change={modal.change}
+          onClose={closeModal}
+          onStage={(c) => void stage([c]).then(closeModal)}
+          onUnstage={(c) => void unstage([c]).then(closeModal)}
+          onDiscard={(c) => discard([c])}
+          onOpenFile={(rel) => {
+            openRel(rel);
+            closeModal();
+          }}
+        />
+      )}
+      {project && modal?.kind === "commit" && <CommitModal root={project.path} hash={modal.hash} onClose={closeModal} />}
+      {project && modal?.kind === "branches" && (
+        <BranchModal
+          root={project.path}
+          onClose={closeModal}
+          onDone={(msg) => {
+            toast("ok", msg);
+            git.refresh();
+          }}
+          onError={toastError}
+        />
+      )}
+      {project && modal?.kind === "quickOpen" && <QuickOpen root={project.path} onOpen={openRel} onClose={closeModal} />}
+      {project && modal?.kind === "search" && (
+        <SearchModal
+          root={project.path}
+          initial=""
+          onOpen={(rel, line, col) => {
+            openAt(absPath(project.path, rel), line, col);
+            closeModal();
+          }}
+          onClose={closeModal}
+        />
+      )}
+      {project && modal?.kind === "problems" && (
+        <ProblemsModal
+          files={lsp.projectFiles.map((f) => {
+            // 已经打开的就用打开时的路径,免得大小写不同开出两个标签
+            const path = view.openFiles.find((p) => pathKey(p) === f.key) ?? f.path;
+            return { path, rel: relativePath(project.path, path), diags: f.diags };
+          })}
+          onOpen={(path, line, col) => {
+            openAt(path, line, col);
+            closeModal();
+          }}
+          onClose={closeModal}
+        />
+      )}
+      {modal?.kind === "lsp" && (
+        <LspModal
+          servers={lsp.projectServers}
+          onRestart={(s) => void lsp.restart(s)}
+          onStop={lsp.stop}
+          onSettings={() => void openSettings()}
+          onClose={closeModal}
+        />
+      )}
+      {modal?.kind === "confirm" && (
+        <Confirm
+          title={modal.title}
+          message={modal.message}
+          confirmText={modal.confirmText}
+          danger
+          onConfirm={modal.onConfirm}
+          onClose={closeModal}
+        />
+      )}
+      <Toasts toasts={toasts} onClose={closeToast} />
     </div>
   );
 }

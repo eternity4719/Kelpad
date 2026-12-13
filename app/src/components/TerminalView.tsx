@@ -8,13 +8,17 @@ import { WebglAddon } from "@xterm/addon-webgl";
 import "@xterm/xterm/css/xterm.css";
 import { decodeBase64, ptyKill, ptyResize, ptySpawn, ptyWrite } from "../lib/api";
 
+/** 显示在哪:整块、分屏左半、分屏右半,null = 藏起来 */
+export type Slot = "full" | "left" | "right" | null;
+
 type Props = {
   id: number;
   shell: string;
   cwd: string;
-  visible: boolean;
+  slot: Slot;
   onExit: (code: number) => void;
   onTitle: (title: string) => void;
+  onFocus: () => void;
 };
 
 const THEME = {
@@ -41,13 +45,14 @@ const THEME = {
   brightWhite: "#ffffff",
 };
 
-export function TerminalView({ id, shell, cwd, visible, onExit, onTitle }: Props) {
+export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
   const fit = useRef<FitAddon | null>(null);
+  const prevSlot = useRef<Slot>(null);
   // 回调每次渲染都是新的,放进 ref 免得终端跟着重建
-  const callbacks = useRef({ onExit, onTitle });
-  callbacks.current = { onExit, onTitle };
+  const callbacks = useRef({ onExit, onTitle, onFocus });
+  callbacks.current = { onExit, onTitle, onFocus };
 
   useEffect(() => {
     const t = new Terminal({
@@ -108,6 +113,9 @@ export function TerminalView({ id, shell, cwd, visible, onExit, onTitle }: Props
       void navigator.clipboard.readText().then((text) => text && t.paste(text));
     };
     host.current!.addEventListener("contextmenu", onContextMenu);
+    // 分屏时记住最后点的是哪一边,标签栏跟着高亮
+    const onFocusIn = () => callbacks.current.onFocus();
+    host.current!.addEventListener("focusin", onFocusIn);
 
     const dataSub = t.onData((d) => void ptyWrite(id, d));
     const titleSub = t.onTitleChange((title) => callbacks.current.onTitle(title));
@@ -143,16 +151,17 @@ export function TerminalView({ id, shell, cwd, visible, onExit, onTitle }: Props
   }, [id, shell, cwd]);
 
   useEffect(() => {
-    if (!visible) return;
+    const wasHidden = prevSlot.current === null;
+    prevSlot.current = slot;
     const t = term.current;
-    if (!t) return;
-    // 刚从隐藏变成显示,等布局算好再量
+    if (!slot || !t) return;
+    // 刚显示出来或者换了位置,等布局算好再量;从藏着变成显示的顺便拿焦点
     requestAnimationFrame(() => {
       fit.current?.fit();
       void ptyResize(id, t.cols, t.rows);
-      t.focus();
+      if (wasHidden) t.focus();
     });
-  }, [visible, id]);
+  }, [slot, id]);
 
-  return <div ref={host} className="terminal-host" style={{ display: visible ? "block" : "none" }} />;
+  return <div ref={host} className={`terminal-host slot-${slot ?? "hidden"}`} />;
 }

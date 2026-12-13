@@ -1,6 +1,6 @@
 // 中间下半:终端标签页。「+」开默认终端,旁边的小箭头选别的(PowerShell 7 / 命令提示符 / Git Bash)
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Plus, SquareTerminal, X } from "lucide-react";
+import { ChevronDown, Columns2, Plus, SquareTerminal, X } from "lucide-react";
 import type { ShellInfo } from "../lib/api";
 
 export type TermTab = { id: number; shell: string; label: string; title?: string; exited?: boolean };
@@ -18,14 +18,20 @@ function tabTitle(tab: TermTab): string {
 type Props = {
   tabs: TermTab[];
   activeId: number | null;
+  /** 分屏时右边那个 */
+  splitId: number | null;
+  /** 分屏时最后点的是哪个 */
+  focusedId: number | null;
   shells: ShellInfo[];
   onActivate: (id: number) => void;
   onNew: (shell?: string) => void;
   onClose: (id: number) => void;
+  onToggleSplit: () => void;
   children: React.ReactNode;
 };
 
-export function TerminalPane({ tabs, activeId, shells, onActivate, onNew, onClose, children }: Props) {
+export function TerminalPane(props: Props) {
+  const { tabs, activeId, splitId, focusedId, shells, onActivate, onNew, onClose, onToggleSplit, children } = props;
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -44,8 +50,8 @@ export function TerminalPane({ tabs, activeId, shells, onActivate, onNew, onClos
         {tabs.map((tab) => (
           <div
             key={tab.id}
-            className={`tab${tab.id === activeId ? " active" : ""}${tab.exited ? " exited" : ""}`}
-            title={tab.title || tab.label}
+            className={`tab${tab.id === activeId || tab.id === splitId ? " active" : ""}${splitId !== null && tab.id === focusedId ? " focused" : ""}${tab.exited ? " exited" : ""}`}
+            title={tabTitle(tab)}
             onClick={() => onActivate(tab.id)}
             onAuxClick={(e) => e.button === 1 && onClose(tab.id)}
           >
@@ -69,6 +75,13 @@ export function TerminalPane({ tabs, activeId, shells, onActivate, onNew, onClos
           <button className="icon-btn narrow" title="选择终端类型" onClick={() => setMenu((m) => !m)}>
             <ChevronDown size={13} />
           </button>
+          <button
+            className={`icon-btn${splitId !== null ? " on" : ""}`}
+            title={splitId !== null ? "取消分屏" : "左右分屏(右边新开一个终端)"}
+            onClick={onToggleSplit}
+          >
+            <Columns2 size={14} />
+          </button>
           {menu && (
             <div className="dropdown">
               {shells.map((s) => (
@@ -87,7 +100,7 @@ export function TerminalPane({ tabs, activeId, shells, onActivate, onNew, onClos
           )}
         </div>
       </div>
-      <div className="terminal-body">{children}</div>
+      <div className={`terminal-body${splitId !== null ? " split" : ""}`}>{children}</div>
     </div>
   );
 }

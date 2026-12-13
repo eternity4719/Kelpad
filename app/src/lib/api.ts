@@ -15,7 +15,6 @@ export type PtyEvent = { kind: "data"; b64: string } | { kind: "exit"; code: num
 export const listDir = (path: string) => invoke<Entry[]>("list_dir", { path });
 export const readFile = (path: string) => invoke<FileContent>("read_file", { path });
 export const fileMtime = (path: string) => invoke<number | null>("file_mtime", { path });
-export const gitBranch = (path: string) => invoke<string | null>("git_branch", { path });
 
 export const listShells = () => invoke<ShellInfo[]>("list_shells");
 
