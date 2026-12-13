@@ -98,7 +98,8 @@ tabs 时 `CodeModal` 以 `inline` 嵌进终端区域,中间显示文件还是终
 (`open_url`、用文本编辑器打开设置);`shell.rs` 是命令行带文件夹、资源管理器右键菜单(只有 Windows)、在资源管理器 / 访达中显示。
 平台差异一律 `#[cfg(windows)]` / `#[cfg(target_os = "macos")]` 两路都写(桌面版不在 Linux 上编)。
 
-macOS 桌面版(`macos.rs` + `tauri.macos.conf.json`,后者 Tauri 在 Mac 上自动合并,开打包出 .app / .dmg、本地签名 `-`):
+macOS 桌面版(`macos.rs` + `tauri.macos.conf.json`,后者 Tauri 在 Mac 上自动合并,开打包出 .app / .dmg、本地签名 `-`;
+标识符换成 `com.kelpad.desktop`:配置目录以 `.app` 结尾访达会当成应用程序包,Windows 上已有用户的配置目录在 `com.kelpad.app`,不能改):
 - 菜单栏自己建:Tauri 自带的有「关闭窗口」Cmd+W,和关文件撞;「编辑」菜单不能删,WebView 里 Cmd+C / V / A 靠它,终端复制粘贴也是(xterm 接复制粘贴事件)。
 - 启动时问登录 shell 要 PATH(从访达打开只有系统目录,Homebrew 的 git 找不到);终端没 LANG 时补 `en_US.UTF-8`(不然中文变问号)。
 - 界面:`ipc.IS_MAC_APP` 时快捷键认 Cmd(`modKey(e)`),Ctrl 留给终端(Ctrl+C 永远是中断);`t()` 自动把文字里的「Ctrl+」显示成「Cmd+」,
@@ -144,6 +145,10 @@ Docker 镜像 `Dockerfile`(node:22-bookworm-slim 底子,带 git/ssh;程序在 Ac
 - 从 Claude Code 里启动 GUI 程序用 `explorer.exe <exe>`,别直接 Start-Process,否则会继承 `NO_COLOR=1`。
 - 起子进程读输出,标准输出和标准错误都要另开线程一直读走(不读缓冲区满了程序卡住、永远不退出,见 statusline.rs)。
 - 终端写入走每个终端自己的写线程(`pty.rs`):程序不读输入时写会卡住,不能在界面线程或 WebSocket 循环里直接写。
+- PowerShell 的灰字是 PSReadLine 的历史预测,按 → / End 接受;Tab 是补全命令名,和灰字无关(`y` + Tab 补成 `Y:`,
+  那是 PowerShell 自带的切盘符函数)。用户报「补全不对」先在 Windows Terminal 里对照,别先当成 Kelpad 的 bug(2026-12-13)。
+- **用 MCP 在终端里测试,清空一行发 Esc 或关掉终端,绝不发回车**:2026-12-13 补全出 `yarn.cmd` 后发空行回车,
+  在 Kelpad 和 mcyyy-next 里各跑了一次 `yarn install`。
 - 截图测试:`kp.ps1` 这类脚本用 DwmGetWindowAttribute 取窗口位置、剪贴板粘贴输入;
   给 README 截图别带出私有项目名、邮箱(git log 默认格式带邮箱)。
   **发按键、点击之前必须确认 Kelpad 在最前面**(GetForegroundWindow),用户在用别的窗口时系统不让抢前台,
