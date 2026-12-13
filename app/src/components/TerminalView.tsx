@@ -83,6 +83,8 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
       const key = e.key.toLowerCase();
       // Ctrl+F 在终端输出里找字(和 VS Code 的终端一样,不发给程序)
       if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyF") {
+        // 拦住浏览器自己的页内查找(网页版;桌面版已经在窗口配置里关了 WebView2 的快捷键),不然弹出两个搜索框
+        e.preventDefault();
         setFinding(true);
         requestAnimationFrame(() => findInput.current?.select());
         return false;
