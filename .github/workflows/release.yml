@@ -10,7 +10,8 @@ on:
     branches: [main]
     paths:
       - app/src-tauri/tauri.conf.json
-      # workflow 自己改了也查一遍(版本已经发过就什么都不编);上次 workflow 写坏了没发成的版本,修好推上来就补发
+      # workflow 自己改了也查一遍(版本已经发过就什么都不编);上次 workflow 写坏了没发成的版本,修好推上来就补发。
+      # 新仓库第一次推送不会触发(新分支没有「改了哪些文件」可比),也是改一下这个文件再推一次就发
       - .github/workflows/release.yml
   workflow_dispatch:
 
