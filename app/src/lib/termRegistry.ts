@@ -36,14 +36,16 @@ export function bracketedPaste(id: number): boolean {
   return terminals.get(id)?.modes.bracketedPasteMode ?? false;
 }
 
-/** 屏幕和回滚区最底下 n 行的纯文本,末尾的空行去掉 */
+/** 最后一行有字的往上数 n 行的纯文本(含回滚区)。
+ *  从屏幕最底下往上数不行:输出少的时候字都在屏幕上半截,底下全是空行,会读成空的 */
 export function readScreen(id: number, n: number): string | null {
   const t = terminals.get(id);
   if (!t) return null;
   const buf = t.buffer.active;
-  const end = buf.baseY + t.rows;
+  const text = (i: number) => buf.getLine(i)?.translateToString(true) ?? "";
+  let end = buf.baseY + t.rows;
+  while (end > 0 && !text(end - 1).trim()) end--;
   const lines: string[] = [];
-  for (let i = Math.max(0, end - n); i < end; i++) lines.push(buf.getLine(i)?.translateToString(true) ?? "");
-  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  for (let i = Math.max(0, end - n); i < end; i++) lines.push(text(i));
   return lines.join("\n");
 }
