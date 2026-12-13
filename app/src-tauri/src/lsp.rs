@@ -217,7 +217,7 @@ fn handle(app: &AppHandle, server: &Arc<Server>, msg: Value) {
         }
         (None, Some(id)) if id == INIT_ID => {
             if let Some(err) = msg.get("error") {
-                server.set_status(app, Some("exited"), Some(format!("初始化失败:{err}")));
+                server.set_status(app, Some("exited"), Some(crate::tr!("初始化失败:{err}", "Initialization failed: {err}")));
                 return;
             }
             server.send(&json!({ "jsonrpc": "2.0", "method": "initialized", "params": {} }));
@@ -254,13 +254,16 @@ fn start(app: &AppHandle, lsps: &Lsps, root: &str, def: &'static Def) -> Result<
     let over = settings.language_servers.get(def.id).cloned().unwrap_or_default();
     if over.disabled {
         status.state = "disabled".into();
-        status.message = "设置里关掉了".into();
+        status.message = crate::tr!("设置里关掉了", "Disabled in settings");
         return Err(status);
     }
     let command = over.command.unwrap_or_else(|| def.command.to_owned());
     let Some(exe) = proc::which(&command) else {
         status.state = "missing".into();
-        status.message = format!("没找到 {command},装好并放进 PATH 后点「重启」");
+        status.message = crate::tr!(
+            "没找到 {command},装好并放进 PATH 后点「重启」",
+            "{command} not found; install it, add it to PATH, then click Restart"
+        );
         return Err(status);
     };
     let mut hasher = DefaultHasher::new();
@@ -278,7 +281,8 @@ fn start(app: &AppHandle, lsps: &Lsps, root: &str, def: &'static Def) -> Result<
     let mut child = cmd.spawn().map_err(|e| {
         let mut s = status.clone();
         s.state = "missing".into();
-        s.message = format!("启动 {} 失败:{e}", exe.display());
+        let exe = exe.display();
+        s.message = crate::tr!("启动 {exe} 失败:{e}", "Failed to start {exe}: {e}");
         s
     })?;
     let stdin = child.stdin.take().unwrap();
@@ -335,7 +339,7 @@ fn start(app: &AppHandle, lsps: &Lsps, root: &str, def: &'static Def) -> Result<
         drop(servers);
         // 等标准错误读完最后几行
         thread::sleep(Duration::from_millis(200));
-        let mut msg = code.map_or_else(|| "已停止".to_owned(), |c| format!("已退出(代码 {c})"));
+        let mut msg = code.map_or_else(|| crate::tr!("已停止", "Stopped"), |c| crate::tr!("已退出(代码 {c})", "Exited (code {c})"));
         if code.is_some_and(|c| c != 0) {
             let tail: Vec<String> = waiter_server.stderr_tail.lock().iter().cloned().collect();
             if !tail.is_empty() {
@@ -365,7 +369,7 @@ fn start(app: &AppHandle, lsps: &Lsps, root: &str, def: &'static Def) -> Result<
             }
         }
     }));
-    server.set_status(app, Some("starting"), Some("启动中".into()));
+    server.set_status(app, Some("starting"), Some(crate::tr!("启动中", "Starting")));
     Ok(server)
 }
 

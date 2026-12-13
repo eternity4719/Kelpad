@@ -4,6 +4,7 @@ import { Copy } from "lucide-react";
 import { fullTime, gitCommitDetail, gitVersions, type CommitDetail, type Versions } from "../../lib/git";
 import { baseName } from "../../lib/api";
 import { Modal } from "../Modal";
+import { t } from "../../lib/i18n";
 import { DiffView } from "./DiffView";
 
 type Props = { root: string; hash: string; onClose: () => void };
@@ -64,7 +65,7 @@ export function CommitModal({ root, hash, onClose }: Props) {
 
   const actions = (
     <button className="ghost-btn small" onClick={copyHash}>
-      <Copy size={14} /> {copied ? "已复制" : "复制提交号"}
+      <Copy size={14} /> {copied ? t("已复制") : t("复制提交号")}
     </button>
   );
 
@@ -77,7 +78,7 @@ export function CommitModal({ root, hash, onClose }: Props) {
             <span>{detail.author}</span>
             <span className="dim">{detail.email}</span>
             <span className="dim">{fullTime(detail.time)}</span>
-            <span className="dim">{detail.files.length} 个文件</span>
+            <span className="dim">{t("{n} 个文件", { n: detail.files.length })}</span>
           </div>
           {body && <pre className="commit-body">{body}</pre>}
           <div className="commit-split">
@@ -96,7 +97,7 @@ export function CommitModal({ root, hash, onClose }: Props) {
               ))}
             </div>
             <div className="commit-diff">
-              {file ? <DiffView versions={versions} name={baseName(file.path)} /> : <div className="placeholder">这次提交没有改文件</div>}
+              {file ? <DiffView versions={versions} name={baseName(file.path)} /> : <div className="placeholder">{t("这次提交没有改文件")}</div>}
             </div>
           </div>
         </div>

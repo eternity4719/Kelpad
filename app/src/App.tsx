@@ -10,6 +10,7 @@ import { lspStopRoot, openSettings, pathKey } from "./lib/lsp";
 import { emptyView, persistSoon, readPersisted, type Persisted, type ProjectView } from "./lib/state";
 import { applyAppearance, EMPTY as EMPTY_APPEARANCE, loadAppearance, type Appearance } from "./lib/appearance";
 import { SettingsModal } from "./components/SettingsModal";
+import { t, useLang } from "./lib/i18n";
 import { useGitStatus } from "./hooks/useGitStatus";
 import { useLsp } from "./hooks/useLsp";
 import { slotOf, useTerminals } from "./hooks/useTerminals";
@@ -49,6 +50,8 @@ type ModalState =
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 export function App() {
+  // 语言一变整个界面重新渲染(各处 t() 现取当前语言)
+  useLang();
   const [st, setSt] = useState<Persisted | null>(null);
   const [shells, setShells] = useState<ShellInfo[]>([]);
   const [fileInfo, setFileInfo] = useState<FileInfo | null>(null);
@@ -109,7 +112,7 @@ export function App() {
   // ---------- 项目 ----------
 
   const addProject = useCallback(async () => {
-    const picked = await open({ directory: true, multiple: false, title: "选择项目文件夹" });
+    const picked = await open({ directory: true, multiple: false, title: t("选择项目文件夹") });
     if (typeof picked !== "string") return;
     update((s) => {
       const existing = s.projects.find((p) => p.path.toLowerCase() === picked.toLowerCase());
@@ -195,7 +198,7 @@ export function App() {
       try {
         await gitStage(root, changes.map((c) => c.path));
       } catch (e) {
-        toast("error", "暂存失败", String(e));
+        toast("error", t("暂存失败"), String(e));
       }
       git.refresh();
     },
@@ -208,7 +211,7 @@ export function App() {
       try {
         await gitUnstage(root, changes.map((c) => c.path));
       } catch (e) {
-        toast("error", "取消暂存失败", String(e));
+        toast("error", t("取消暂存失败"), String(e));
       }
       git.refresh();
     },
@@ -220,25 +223,26 @@ export function App() {
       if (!root) return;
       const untracked = changes.filter((c) => c.untracked).map((c) => c.path);
       const tracked = changes.filter((c) => !c.untracked).map((c) => c.path);
-      const what = changes.length === 1 ? changes[0].path : `${changes.length} 个文件`;
+      const what = changes.length === 1 ? changes[0].path : t("{n} 个文件", { n: changes.length });
       setModal({
         kind: "confirm",
-        title: "撤销改动",
-        confirmText: "撤销",
+        title: t("撤销改动"),
+        confirmText: t("撤销"),
         message: (
           <>
+            <p>{t("确定撤销这些改动吗?撤销后找不回来。")}</p>
             <p>
-              确定撤销 <b>{what}</b> 的改动吗?撤销后找不回来。
+              <b>{what}</b>
             </p>
-            {untracked.length > 0 && <p className="error-text">其中 {untracked.length} 个是新文件,会直接删掉。</p>}
+            {untracked.length > 0 && <p className="error-text">{t("其中 {n} 个是新文件,会直接删掉。", { n: untracked.length })}</p>}
           </>
         ),
         onConfirm: async () => {
           try {
             await gitDiscard(root, tracked, untracked);
-            toast("ok", "已撤销", what);
+            toast("ok", t("已撤销"), what);
           } catch (e) {
-            toast("error", "撤销失败", String(e));
+            toast("error", t("撤销失败"), String(e));
           }
           git.refresh();
         },
@@ -254,7 +258,8 @@ export function App() {
   useEffect(() => {
     // 捕获阶段先拦,xterm 就收不到这些组合键
     const onKey = (e: KeyboardEvent) => {
-      const key = e.key.toLowerCase();
+      // 按物理键位认:中文输入法开着时 e.key 可能是「Process」或全角「,」,Ctrl+, 就认不出来
+      const key = e.code.startsWith("Key") ? e.code.slice(3).toLowerCase() : e.code === "Comma" ? "," : e.key.toLowerCase();
       const inTerminal = (document.activeElement as HTMLElement | null)?.closest(".terminal-host") != null;
       const take = () => {
         e.preventDefault();

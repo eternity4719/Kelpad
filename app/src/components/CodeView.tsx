@@ -9,8 +9,9 @@ import { fileMtime, formatSize, readFile, type FileContent } from "../lib/api";
 import { editorTheme } from "../lib/editorTheme";
 import { languageFor } from "../lib/languages";
 import { lspChange, lspClose, lspOpen, severityName, type LspDiagnostic } from "../lib/lsp";
-import { zhPhrases } from "../lib/phrases";
+import { cmPhrases, phraseSlot, relocalize } from "../lib/phrases";
 import { APPEARANCE_EVENT } from "../lib/appearance";
+import { LANG_EVENT, t } from "../lib/i18n";
 
 export type FileInfo = { language: string; encoding: string; lines: number };
 export type Jump = { line: number; col: number; nonce: number };
@@ -58,6 +59,7 @@ export function CodeView({ root, path, name, visible, diagnostics, jump, lspEpoc
   const mtime = useRef(0);
   const text = useRef<string | null>(null);
   const pendingJump = useRef<Jump | undefined>(undefined);
+  const phrases = useRef(phraseSlot());
   const [content, setContent] = useState<FileContent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const lang = languageFor(name);
@@ -90,7 +92,7 @@ export function CodeView({ root, path, name, visible, diagnostics, jump, lspEpoc
       const changed = !first && text.current !== c.text;
       mtime.current = c.mtime;
       text.current = c.text;
-      info.current = { language: lang?.name ?? "纯文本", encoding: c.encoding, lines: c.text.split("\n").length };
+      info.current = { language: lang?.name ?? t("纯文本"), encoding: c.encoding, lines: c.text.split("\n").length };
       if (first) void lspOpen(root, path, c.text);
       if (changed) void lspChange(root, path, c.text);
       const v = view.current;
@@ -128,7 +130,14 @@ export function CodeView({ root, path, name, visible, diagnostics, jump, lspEpoc
       parent: host.current,
       state: EditorState.create({
         doc: content.text,
-        extensions: [basicSetup, EditorState.readOnly.of(true), zhPhrases, editorTheme, lintGutter(), lang ? lang.load() : []],
+        extensions: [
+          basicSetup,
+          EditorState.readOnly.of(true),
+          phrases.current.of(cmPhrases()),
+          editorTheme,
+          lintGutter(),
+          lang ? lang.load() : [],
+        ],
       }),
     });
     if (pendingJump.current) {
@@ -141,9 +150,13 @@ export function CodeView({ root, path, name, visible, diagnostics, jump, lspEpoc
   useEffect(() => {
     // 设置里改了代码字体字号:重新量行高
     const remeasure = () => view.current?.requestMeasure();
+    // 切了界面语言:搜索面板这些 CodeMirror 自带的文字跟着换
+    const onLang = () => view.current && relocalize(view.current, phrases.current);
     window.addEventListener(APPEARANCE_EVENT, remeasure);
+    window.addEventListener(LANG_EVENT, onLang);
     return () => {
       window.removeEventListener(APPEARANCE_EVENT, remeasure);
+      window.removeEventListener(LANG_EVENT, onLang);
       view.current?.destroy();
     };
   }, []);
@@ -184,8 +197,8 @@ export function CodeView({ root, path, name, visible, diagnostics, jump, lspEpoc
   return (
     <div className="code-view" style={{ display: visible ? "flex" : "none" }}>
       {error && <div className="placeholder">{error}</div>}
-      {content?.kind === "binary" && <div className="placeholder">二进制文件({formatSize(content.size)}),不预览</div>}
-      {content?.kind === "tooLarge" && <div className="placeholder">文件太大({formatSize(content.size)}),不打开</div>}
+      {content?.kind === "binary" && <div className="placeholder">{t("二进制文件({size}),不预览", { size: formatSize(content.size) })}</div>}
+      {content?.kind === "tooLarge" && <div className="placeholder">{t("文件太大({size}),不打开", { size: formatSize(content.size) })}</div>}
       <div ref={host} className="cm-host" style={{ display: content?.kind === "text" ? "block" : "none" }} />
     </div>
   );

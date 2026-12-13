@@ -2000,3 +2000,13 @@ kbd {
   position: relative;
   background: var(--bg);
 }
+
+/* 设置里的语言选择:三个按钮的分段控件,比默认的 .seg 大一号 */
+.lang-seg {
+  justify-self: start;
+}
+
+.lang-seg button {
+  padding: 6px 14px;
+  font-size: 13px;
+}

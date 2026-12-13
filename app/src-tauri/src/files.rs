@@ -18,7 +18,7 @@ pub struct Entry {
 /// 列一层目录:文件夹在前,同类按名字排(不分大小写)。只藏 `.git`,别的隐藏文件照常显示。
 #[tauri::command]
 pub fn list_dir(path: String) -> Result<Vec<Entry>, String> {
-    let read = fs::read_dir(&path).map_err(|e| format!("打不开 {path}:{e}"))?;
+    let read = fs::read_dir(&path).map_err(|e| crate::tr!("打不开 {path}:{e}", "Cannot open {path}: {e}"))?;
     let mut entries: Vec<Entry> = read
         .filter_map(Result::ok)
         .filter_map(|e| {
@@ -102,7 +102,7 @@ pub async fn search_text(root: String, query: String, regex: bool, case_sensitiv
         let re = regex::RegexBuilder::new(&pattern)
             .case_insensitive(!case_sensitive)
             .build()
-            .map_err(|e| format!("正则写错了:{e}"))?;
+            .map_err(|e| crate::tr!("正则写错了:{e}", "Invalid regular expression: {e}"))?;
         let base = Path::new(&root);
         let mut hits = Vec::new();
         for entry in walker(&root).build().filter_map(Result::ok) {
@@ -140,12 +140,12 @@ pub async fn search_text(root: String, query: String, regex: bool, case_sensitiv
 
 #[tauri::command]
 pub fn read_file(path: String) -> Result<FileContent, String> {
-    let meta = fs::metadata(&path).map_err(|e| format!("读不了 {path}:{e}"))?;
+    let meta = fs::metadata(&path).map_err(|e| crate::tr!("读不了 {path}:{e}", "Cannot read {path}: {e}"))?;
     let size = meta.len();
     if size > MAX_FILE_BYTES {
         return Ok(FileContent::TooLarge { size });
     }
-    let bytes = fs::read(&path).map_err(|e| format!("读不了 {path}:{e}"))?;
+    let bytes = fs::read(&path).map_err(|e| crate::tr!("读不了 {path}:{e}", "Cannot read {path}: {e}"))?;
     if is_binary(&bytes) {
         return Ok(FileContent::Binary { size });
     }

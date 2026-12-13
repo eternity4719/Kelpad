@@ -1,6 +1,7 @@
 // 侧栏上半:项目列表。点一下切过去,目录树、代码、终端整套跟着换
 import { Plus, X } from "lucide-react";
 import type { Project } from "../lib/state";
+import { t } from "../lib/i18n";
 
 type Props = {
   projects: Project[];
@@ -23,8 +24,8 @@ export function ProjectList({ projects, activeId, onSelect, onAdd, onRemove }: P
   return (
     <div className="projects">
       <div className="section-head">
-        <span>项目</span>
-        <button className="icon-btn" title="添加项目文件夹" onClick={onAdd}>
+        <span>{t("项目")}</span>
+        <button className="icon-btn" title={t("添加项目文件夹")} onClick={onAdd}>
           <Plus size={15} />
         </button>
       </div>
@@ -42,7 +43,7 @@ export function ProjectList({ projects, activeId, onSelect, onAdd, onRemove }: P
             <span className="project-name">{p.name}</span>
             <button
               className="icon-btn remove"
-              title="从列表移除(不会删除文件)"
+              title={t("从列表移除(不会删除文件)")}
               onClick={(e) => {
                 e.stopPropagation();
                 onRemove(p.id);

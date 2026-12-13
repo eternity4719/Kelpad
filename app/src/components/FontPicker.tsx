@@ -2,6 +2,7 @@
 // 和深色界面不搭),每个字体名用它自己的字体显示;上下键选、回车定、Esc 收起
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { t } from "../lib/i18n";
 
 type Props = {
   value: string | null;
@@ -114,7 +115,7 @@ export function FontPicker({ value, placeholder, fonts, onChange }: Props) {
         <div className="font-list" ref={list} style={pos}>
           {items.map((font, i) => (
             <div
-              key={font ?? "(默认)"}
+              key={font ?? "(默认)"} // i18n-ignore 只是 React 的 key
               className={`font-item${i === sel ? " selected" : ""}${font === value || (!font && !value) ? " current" : ""}`}
               onMouseEnter={() => setSel(i)}
               onMouseDown={(e) => e.preventDefault()}
@@ -124,7 +125,7 @@ export function FontPicker({ value, placeholder, fonts, onChange }: Props) {
               {font ?? placeholder}
             </div>
           ))}
-          {items.length === 1 && <div className="font-empty">本机没有叫这个的字体,照样能用:没装会退回默认</div>}
+          {items.length === 1 && <div className="font-empty">{t("本机没有叫这个的字体,照样能用:没装会退回默认")}</div>}
         </div>
       )}
     </div>

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Columns2, Plus, SquareTerminal, X } from "lucide-react";
 import type { ShellInfo } from "../lib/api";
+import { t } from "../lib/i18n";
 
 export type TermTab = { id: number; shell: string; label: string; title?: string; exited?: boolean };
 
@@ -11,7 +12,8 @@ export type TermTab = { id: number; shell: string; label: string; title?: string
  */
 function tabTitle(tab: TermTab): string {
   const title = tab.title?.replace(/^(管理员|Administrator)\s*[:：]\s*/, "").trim();
-  if (!title || /[\\/][^\\/]+\.exe$/i.test(title) || /^[a-z]:\\/i.test(title)) return tab.label;
+  // 终端类型名是后端给的中文(「命令提示符」),按界面语言换
+  if (!title || /[\\/][^\\/]+\.exe$/i.test(title) || /^[a-z]:\\/i.test(title)) return t(tab.label);
   return title;
 }
 
@@ -69,15 +71,15 @@ export function TerminalPane(props: Props) {
           </div>
         ))}
         <div className="new-term" ref={menuRef}>
-          <button className="icon-btn" title="新开终端 (Ctrl+Shift+T)" onClick={() => onNew()}>
+          <button className="icon-btn" title={t("新开终端 (Ctrl+Shift+T)")} onClick={() => onNew()}>
             <Plus size={15} />
           </button>
-          <button className="icon-btn narrow" title="选择终端类型" onClick={() => setMenu((m) => !m)}>
+          <button className="icon-btn narrow" title={t("选择终端类型")} onClick={() => setMenu((m) => !m)}>
             <ChevronDown size={13} />
           </button>
           <button
             className={`icon-btn${splitId !== null ? " on" : ""}`}
-            title={splitId !== null ? "取消分屏" : "左右分屏(右边新开一个终端)"}
+            title={splitId !== null ? t("取消分屏") : t("左右分屏(右边新开一个终端)")}
             onClick={onToggleSplit}
           >
             <Columns2 size={14} />
@@ -93,7 +95,7 @@ export function TerminalPane(props: Props) {
                     onNew(s.id);
                   }}
                 >
-                  {s.label}
+                  {t(s.label)}
                 </div>
               ))}
             </div>

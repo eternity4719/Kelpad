@@ -2,6 +2,7 @@
 import { useMemo } from "react";
 import { buildGraph, LANE_COLORS, type GraphRow } from "../../lib/graph";
 import { relativeTime, type Commit } from "../../lib/git";
+import { t } from "../../lib/i18n";
 
 const ROW = 26;
 const LANE = 12;
@@ -39,7 +40,7 @@ export function HistoryList({ commits, onOpen }: { commits: Commit[]; onOpen: (h
   const { rows, maxLanes } = useMemo(() => buildGraph(commits), [commits]);
   const width = PAD * 2 + (Math.min(maxLanes, 10) - 1) * LANE;
 
-  if (commits.length === 0) return <div className="panel-empty">还没有提交</div>;
+  if (commits.length === 0) return <div className="panel-empty">{t("还没有提交")}</div>;
 
   return (
     <div className="history">

@@ -5,6 +5,7 @@ import { FileJson, Minus, Plus, RotateCcw } from "lucide-react";
 import { applyAppearance, DEFAULTS, EMPTY, LIMITS, listFonts, saveAppearance, type Appearance } from "../lib/appearance";
 import { openSettings } from "../lib/lsp";
 import { FontPicker } from "./FontPicker";
+import { LANG_OPTIONS, t } from "../lib/i18n";
 import { Modal } from "./Modal";
 
 type Props = {
@@ -31,7 +32,7 @@ const ROWS: Row[] = [
   { label: "终端", hint: "建议用等宽字体,不然字会对不齐", fontKey: "termFont", sizeKey: "termSize", defaultFont: "Cascadia Mono", defaultSize: DEFAULTS.termSize, limits: LIMITS.term, mono: true },
 ];
 
-const SAMPLE = "Kelpad 预览 0123456789 {}[]()=> 中文字形";
+const SAMPLE = "Kelpad 预览 0123456789 {}[]()=> 中文字形"; // i18n-ignore 中英混排看字体效果,不翻
 
 export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
   const [a, setA] = useState<Appearance>(initial);
@@ -48,7 +49,7 @@ export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
     onChange(next);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
-      saveAppearance(next).catch((e) => onError("保存设置失败", String(e)));
+      saveAppearance(next).catch((e) => onError(t("保存设置失败"), String(e)));
     }, 500);
   };
 
@@ -61,36 +62,51 @@ export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
 
   const actions = (
     <>
-      <button className="ghost-btn small" onClick={() => update(EMPTY)}>
-        <RotateCcw size={13} /> 恢复默认
+      {/* 恢复的是字体字号,语言留着 */}
+      <button className="ghost-btn small" onClick={() => update({ ...EMPTY, language: a.language })}>
+        <RotateCcw size={13} /> {t("恢复默认")}
       </button>
-      <button className="ghost-btn small" onClick={() => void openSettings()} title="Git 远端参数、语言服务这些在 settings.json 里手写">
-        <FileJson size={14} /> 编辑 settings.json
+      <button className="ghost-btn small" onClick={() => void openSettings()} title={t("Git 远端参数、语言服务这些在 settings.json 里手写")}>
+        <FileJson size={14} /> {t("编辑 settings.json")}
       </button>
     </>
   );
 
   return (
-    <Modal title="设置" onClose={onClose} width="720px" height="auto" actions={actions}>
+    <Modal title={t("设置")} onClose={onClose} width="720px" height="auto" actions={actions}>
       <div className="settings">
+        <div className="setting-row">
+          <div className="setting-label">
+            <b>{t("语言")}</b>
+            <span className="dim small">{t("界面文字用哪种语言")}</span>
+          </div>
+          <span className="seg lang-seg">
+            {LANG_OPTIONS.map((o) => (
+              <button key={o.id ?? "auto"} className={a.language === o.id ? "on" : ""} onClick={() => update({ ...a, language: o.id })}>
+                {/* 语言名用它自己的写法,不跟着翻;只有「跟随系统」翻 */}
+                {o.id ? o.label : t(o.label)}
+              </button>
+            ))}
+          </span>
+        </div>
         {ROWS.map((row) => {
           const font = a[row.fontKey];
           const size = a[row.sizeKey] ?? row.defaultSize;
           return (
             <div key={row.label} className="setting-row">
               <div className="setting-label">
-                <b>{row.label}</b>
-                <span className="dim small">{row.hint}</span>
+                <b>{t(row.label)}</b>
+                <span className="dim small">{t(row.hint)}</span>
               </div>
               <div className="setting-controls">
                 <FontPicker
                   value={font}
-                  placeholder={`默认(${row.defaultFont})`}
+                  placeholder={t("默认({font})", { font: row.defaultFont })}
                   fonts={fonts}
                   onChange={(f) => update({ ...a, [row.fontKey]: f })}
                 />
                 <div className="size-input">
-                  <button className="icon-btn" title="小一号" onClick={() => setSize(row, size - 1)}>
+                  <button className="icon-btn" title={t("小一号")} onClick={() => setSize(row, size - 1)}>
                     <Minus size={14} />
                   </button>
                   <input
@@ -100,7 +116,7 @@ export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
                     value={size}
                     onChange={(e) => setSize(row, Number(e.target.value))}
                   />
-                  <button className="icon-btn" title="大一号" onClick={() => setSize(row, size + 1)}>
+                  <button className="icon-btn" title={t("大一号")} onClick={() => setSize(row, size + 1)}>
                     <Plus size={14} />
                   </button>
                 </div>
@@ -119,7 +135,7 @@ export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
           );
         })}
         <p className="dim small settings-tip">
-          字体框里可以从本机装的字体里挑,也可以直接输入名字;没装的字体会退回默认。改完立刻生效,自动保存。
+          {t("字体框里可以从本机装的字体里挑,也可以直接输入名字;没装的字体会退回默认。改完立刻生效,自动保存。")}
         </p>
       </div>
     </Modal>

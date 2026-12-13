@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, File, FileCode, FileJson, FileText, Folder, FolderOpen, Image, RefreshCw } from "lucide-react";
 import { listDir, type Entry } from "../lib/api";
+import { t } from "../lib/i18n";
 
 type Props = {
   root: string;
@@ -123,7 +124,7 @@ export function FileTree({ root, rootName, expanded, activeFile, gitMarks, gitDi
     <div className="file-tree">
       <div className="section-head">
         <span className="ellipsis">{rootName}</span>
-        <button className="icon-btn" title="刷新" onClick={refreshAll}>
+        <button className="icon-btn" title={t("刷新")} onClick={refreshAll}>
           <RefreshCw size={13} />
         </button>
       </div>

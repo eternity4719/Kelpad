@@ -1,7 +1,16 @@
-// CodeMirror 自带界面文字的中文版:搜索面板、折叠、对比视图、报错提示
-import { EditorState } from "@codemirror/state";
+// CodeMirror 自带界面文字的中文版:搜索面板、折叠、对比视图、报错提示。英文时用它原本的英文
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
+import { getLang } from "./i18n";
 
-export const zhPhrases = EditorState.phrases.of({
+/** 按当前界面语言给 CodeMirror 的文字 */
+export const cmPhrases = (): Extension => (getLang() === "zh-CN" ? zhPhrases : []);
+
+/** 放进编辑器扩展的可替换槽;切语言时 `relocalize(view, slot)` 换掉 */
+export const phraseSlot = () => new Compartment();
+export const relocalize = (view: EditorView, slot: Compartment) => view.dispatch({ effects: slot.reconfigure(cmPhrases()) });
+
+const zhPhrases = EditorState.phrases.of({
   // 搜索面板
   Find: "查找",
   Replace: "替换",

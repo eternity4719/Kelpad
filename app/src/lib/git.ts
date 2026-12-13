@@ -1,5 +1,6 @@
 // Git 面板用的后端接口,对应 src-tauri/src/git.rs
 import { invoke } from "@tauri-apps/api/core";
+import { t } from "./i18n";
 
 export type FileStatus = { path: string; orig: string | null; index: string; worktree: string };
 
@@ -83,10 +84,10 @@ export const STATUS_LABEL: Record<string, string> = {
 
 export function relativeTime(unixSeconds: number): string {
   const diff = Date.now() / 1000 - unixSeconds;
-  if (diff < 60) return "刚刚";
-  if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
-  if (diff < 86400 * 30) return `${Math.floor(diff / 86400)} 天前`;
+  if (diff < 60) return t("刚刚");
+  if (diff < 3600) return t("{n} 分钟前", { n: Math.floor(diff / 60) });
+  if (diff < 86400) return t("{n} 小时前", { n: Math.floor(diff / 3600) });
+  if (diff < 86400 * 30) return t("{n} 天前", { n: Math.floor(diff / 86400) });
   const d = new Date(unixSeconds * 1000);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }

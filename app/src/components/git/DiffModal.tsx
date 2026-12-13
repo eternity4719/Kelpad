@@ -4,6 +4,7 @@ import { FileText, Minus, Plus, Undo2 } from "lucide-react";
 import { gitVersions, STATUS_LABEL, type Change, type Versions } from "../../lib/git";
 import { baseName } from "../../lib/api";
 import { Modal } from "../Modal";
+import { t } from "../../lib/i18n";
 import { DiffView } from "./DiffView";
 
 type Props = {
@@ -33,7 +34,7 @@ export function DiffModal({ root, change, onClose, onStage, onUnstage, onDiscard
       <span>{change.path}</span>
       {change.orig && <span className="dim">← {change.orig}</span>}
       <span className="dim small">
-        {STATUS_LABEL[change.code] ?? change.code} · {change.staged ? "已暂存" : "未暂存"}
+        {STATUS_LABEL[change.code] ? t(STATUS_LABEL[change.code]) : change.code} · {change.staged ? t("已暂存") : t("未暂存")}
       </span>
     </span>
   );
@@ -42,22 +43,22 @@ export function DiffModal({ root, change, onClose, onStage, onUnstage, onDiscard
     <>
       {change.code !== "D" && (
         <button className="ghost-btn small" onClick={() => onOpenFile(change.path)}>
-          <FileText size={14} /> 打开文件
+          <FileText size={14} /> {t("打开文件")}
         </button>
       )}
       {!change.staged && (
         <button className="ghost-btn small danger-text" onClick={() => onDiscard(change)}>
-          <Undo2 size={14} /> 撤销改动
+          <Undo2 size={14} /> {t("撤销改动")}
         </button>
       )}
       {!change.staged && (
         <button className="ghost-btn small" onClick={() => onStage(change)}>
-          <Plus size={14} /> 暂存
+          <Plus size={14} /> {t("暂存")}
         </button>
       )}
       {change.staged && (
         <button className="ghost-btn small" onClick={() => onUnstage(change)}>
-          <Minus size={14} /> 取消暂存
+          <Minus size={14} /> {t("取消暂存")}
         </button>
       )}
     </>

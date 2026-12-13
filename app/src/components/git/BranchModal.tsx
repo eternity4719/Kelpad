@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, GitBranch, GitBranchPlus, Globe } from "lucide-react";
 import { gitBranches, gitCheckout, type Branch } from "../../lib/git";
 import { Modal } from "../Modal";
+import { t } from "../../lib/i18n";
 
 type Props = {
   root: string;
@@ -19,7 +20,7 @@ export function BranchModal({ root, onClose, onDone, onError }: Props) {
   useEffect(() => {
     gitBranches(root)
       .then(setBranches)
-      .catch((e) => onError("读不到分支", String(e)));
+      .catch((e) => onError(t("读不到分支"), String(e)));
   }, [root, onError]);
 
   const shown = useMemo(() => {
@@ -33,10 +34,10 @@ export function BranchModal({ root, onClose, onDone, onError }: Props) {
     setBusy(true);
     try {
       await gitCheckout(root, name, create);
-      onDone(create ? `已新建并切到 ${name}` : `已切到 ${name}`);
+      onDone(create ? t("已新建并切到 {name}", { name }) : t("已切到 {name}", { name }));
       onClose();
     } catch (e) {
-      onError(create ? "新建分支失败" : "切换分支失败", String(e));
+      onError(create ? t("新建分支失败") : t("切换分支失败"), String(e));
     } finally {
       setBusy(false);
     }
@@ -56,12 +57,12 @@ export function BranchModal({ root, onClose, onDone, onError }: Props) {
   };
 
   return (
-    <Modal title="切换分支" onClose={onClose} width="560px" height="62vh">
+    <Modal title={t("切换分支")} onClose={onClose} width="560px" height="62vh">
       <div className="picker">
         <input
           className="picker-input"
           autoFocus
-          placeholder="输入分支名过滤;回车切过去,没有就新建"
+          placeholder={t("输入分支名过滤;回车切过去,没有就新建")}
           value={filter}
           disabled={busy}
           onChange={(e) => setFilter(e.target.value)}
@@ -72,7 +73,7 @@ export function BranchModal({ root, onClose, onDone, onError }: Props) {
             <div className="picker-item" onClick={() => void checkout(filter.trim(), true)}>
               <GitBranchPlus size={15} className="accent" />
               <span>
-                新建分支 <b>{filter.trim()}</b>
+                {t("新建分支")} <b>{filter.trim()}</b>
               </span>
             </div>
           )}

@@ -1,5 +1,6 @@
 mod files;
 mod git;
+mod i18n;
 mod lsp;
 mod proc;
 mod pty;
@@ -44,6 +45,7 @@ pub fn run() {
             settings::get_appearance,
             settings::save_appearance,
             settings::list_fonts,
+            i18n::set_language,
             store::load_state,
             store::save_state,
         ])

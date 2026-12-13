@@ -8,6 +8,8 @@ import { WebglAddon } from "@xterm/addon-webgl";
 import "@xterm/xterm/css/xterm.css";
 import { decodeBase64, ptyKill, ptyResize, ptySpawn, ptyWrite } from "../lib/api";
 import { APPEARANCE_EVENT, terminalFont } from "../lib/appearance";
+// 这个文件里 t 是终端对象,翻译函数换个名字
+import { t as tr } from "../lib/i18n";
 
 /** 显示在哪:整块、分屏左半、分屏右半,null = 藏起来 */
 export type Slot = "full" | "left" | "right" | null;
@@ -127,7 +129,7 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
         t.write(decodeBase64(e.b64));
         return;
       }
-      t.write(`\r\n\x1b[90m[进程已退出,代码 ${e.code}]\x1b[0m\r\n`);
+      t.write(`\r\n\x1b[90m${tr("[进程已退出,代码 {code}]", { code: e.code })}\x1b[0m\r\n`);
       callbacks.current.onExit(e.code);
     }).catch((err) => t.write(`\x1b[31m${String(err)}\x1b[0m\r\n`));
 

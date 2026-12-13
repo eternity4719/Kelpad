@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Modal } from "./Modal";
+import { t } from "../lib/i18n";
 
 type Props = { root: string; onOpen: (rel: string) => void; onClose: () => void };
 
@@ -88,7 +89,7 @@ export function QuickOpen({ root, onOpen, onClose }: Props) {
         <input
           className="picker-input"
           autoFocus
-          placeholder={files ? `在 ${files.length} 个文件里找…` : "正在列出文件…"}
+          placeholder={files ? t("在 {n} 个文件里找…", { n: files.length }) : t("正在列出文件…")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -122,7 +123,7 @@ export function QuickOpen({ root, onOpen, onClose }: Props) {
               </div>
             );
           })}
-          {files && results.length === 0 && <div className="panel-empty">没有匹配的文件</div>}
+          {files && results.length === 0 && <div className="panel-empty">{t("没有匹配的文件")}</div>}
         </div>
       </div>
     </Modal>

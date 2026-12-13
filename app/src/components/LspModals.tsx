@@ -2,6 +2,7 @@
 import { CircleAlert, CircleX, Info, RotateCw, Settings, Square } from "lucide-react";
 import { severityName, type LspDiagnostic, type ServerStatus } from "../lib/lsp";
 import { Modal } from "./Modal";
+import { t } from "../lib/i18n";
 
 type FileDiags = { path: string; rel: string; diags: LspDiagnostic[] };
 
@@ -23,7 +24,17 @@ export function ProblemsModal({
 }) {
   const total = files.reduce((n, f) => n + f.diags.length, 0);
   return (
-    <Modal title={<span className="diff-title">问题<span className="dim small">{total} 条</span></span>} onClose={onClose} width="900px" height="76vh">
+    <Modal
+      title={
+        <span className="diff-title">
+          {t("问题")}
+          <span className="dim small">{t("{n} 条", { n: total })}</span>
+        </span>
+      }
+      onClose={onClose}
+      width="900px"
+      height="76vh"
+    >
       <div className="search-results">
         {files.map((f) => (
           <div key={f.path} className="search-group">
@@ -40,13 +51,13 @@ export function ProblemsModal({
                   <span className="hit-text">{d.message}</span>
                   <span className="dim small nowrap">
                     {d.source ? `${d.source} · ` : ""}
-                    {d.range.start.line + 1} 行
+                    {t("第 {n} 行", { n: d.range.start.line + 1 })}
                   </span>
                 </div>
               ))}
           </div>
         ))}
-        {total === 0 && <div className="panel-empty">打开的文件里没有问题</div>}
+        {total === 0 && <div className="panel-empty">{t("打开的文件里没有问题")}</div>}
       </div>
     </Modal>
   );
@@ -75,17 +86,18 @@ export function LspModal({
 }) {
   const actions = (
     <button className="ghost-btn small" onClick={onSettings}>
-      <Settings size={14} /> 打开设置
+      <Settings size={14} /> {t("打开设置")}
     </button>
   );
   return (
-    <Modal title="语言服务" onClose={onClose} width="760px" height="auto" actions={actions}>
+    <Modal title={t("语言服务")} onClose={onClose} width="760px" height="auto" actions={actions}>
       <div className="lsp-list">
         <p className="dim small lsp-tip">
-          打开某种语言的文件时自动启动对应的语言服务,用来在代码里标出报错。Kotlin 用 kotlin-lsp,TS/JS 用 typescript-language-server,
-          Rust 用 rust-analyzer,Java 用 jdtls,Python 用 pyright,Go 用 gopls;没装的不会启动。刚启动时要导入工程、建索引,头几十秒的报错不准。
+          {t(
+            "打开某种语言的文件时自动启动对应的语言服务,用来在代码里标出报错。Kotlin 用 kotlin-lsp,TS/JS 用 typescript-language-server,Rust 用 rust-analyzer,Java 用 jdtls,Python 用 pyright,Go 用 gopls;没装的不会启动。刚启动时要导入工程、建索引,头几十秒的报错不准。",
+          )}
         </p>
-        {servers.length === 0 && <div className="panel-empty">还没有启动任何语言服务</div>}
+        {servers.length === 0 && <div className="panel-empty">{t("还没有启动任何语言服务")}</div>}
         {servers.map((s) => (
           <div key={s.key} className="lsp-row">
             <span className={`dot dot-${s.state}`} />
@@ -94,16 +106,16 @@ export function LspModal({
                 <b>{s.label}</b> <span className="dim small">{s.root}</span>
               </div>
               <div className="dim small">
-                {STATE_LABEL[s.state]}
+                {t(STATE_LABEL[s.state])}
                 {s.message ? ` · ${s.message}` : ""}
               </div>
             </div>
             <button className="ghost-btn small" onClick={() => onRestart(s)}>
-              <RotateCw size={13} /> 重启
+              <RotateCw size={13} /> {t("重启")}
             </button>
             {(s.state === "starting" || s.state === "ready") && (
               <button className="ghost-btn small" onClick={() => onStop(s)}>
-                <Square size={12} /> 停止
+                <Square size={12} /> {t("停止")}
               </button>
             )}
           </div>

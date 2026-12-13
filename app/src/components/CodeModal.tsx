@@ -5,6 +5,7 @@ import { baseName, relativePath } from "../lib/api";
 import { pathKey, type LspDiagnostic } from "../lib/lsp";
 import { CodeView, type FileInfo, type Jump } from "./CodeView";
 import { Modal } from "./Modal";
+import { t } from "../lib/i18n";
 
 type Props = {
   open: boolean;
@@ -43,7 +44,7 @@ export function CodeModal(p: Props) {
             {errors > 0 && <span className="tab-errors">{errors}</span>}
             <button
               className="tab-close"
-              title="关闭这个文件 (Ctrl+W)"
+              title={t("关闭这个文件 (Ctrl+W)")}
               onClick={(e) => {
                 e.stopPropagation();
                 p.onCloseFile(path);

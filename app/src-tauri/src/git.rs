@@ -31,7 +31,7 @@ fn run_with(root: &str, extra: &[String], args: &[&str], stdin: Option<&str>) ->
     if stdin.is_some() {
         cmd.stdin(Stdio::piped());
     }
-    let mut child = cmd.spawn().map_err(|e| format!("起不了 git:{e}"))?;
+    let mut child = cmd.spawn().map_err(|e| crate::tr!("起不了 git:{e}", "Cannot start git: {e}"))?;
     if let Some(input) = stdin {
         child.stdin.take().unwrap().write_all(input.as_bytes()).map_err(|e| e.to_string())?;
     }
@@ -275,7 +275,7 @@ pub async fn git_remote(app: AppHandle, root: String, op: String) -> Result<Stri
             }
             "pull" => run_with(&root, &extra, &["pull", "--ff-only"], None),
             "fetch" => run_with(&root, &extra, &["fetch", "--prune"], None),
-            other => return Err(format!("不认识的操作:{other}")),
+            other => return Err(crate::tr!("不认识的操作:{other}", "Unknown operation: {other}")),
         }?;
         Ok(text(out))
     })
@@ -350,7 +350,7 @@ pub async fn git_commit_detail(root: String, hash: String) -> Result<CommitDetai
         let head = text(run(&root, &["show", "-s", "--format=%H%x1f%an%x1f%ae%x1f%at%x1f%B", &hash])?);
         let f: Vec<&str> = head.splitn(5, '\x1f').collect();
         if f.len() < 5 {
-            return Err(format!("读不到提交 {hash}"));
+            return Err(crate::tr!("读不到提交 {hash}", "Cannot read commit {hash}"));
         }
         // 合并提交只看相对第一个父提交改了什么
         let raw = text(run(

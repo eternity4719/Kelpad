@@ -1,6 +1,7 @@
 // 弹窗:diff、提交详情、搜索这类「看一眼就走」的内容都用它。Esc 或点外面关掉,主界面布局不动
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
+import { t } from "../lib/i18n";
 
 type Props = {
   title: React.ReactNode;
@@ -48,7 +49,7 @@ export function Modal({ title, onClose, width = "90vw", height = "86vh", actions
             <div className="modal-title">{title}</div>
             <div className="modal-actions">
               {actions}
-              <button className="icon-btn" title="关闭 (Esc)" onClick={onClose}>
+              <button className="icon-btn" title={t("关闭 (Esc)")} onClick={onClose}>
                 <X size={16} />
               </button>
             </div>
@@ -76,7 +77,7 @@ export function Confirm({ title, message, confirmText, danger, onConfirm, onClos
         <div className="confirm-message">{message}</div>
         <div className="confirm-buttons">
           <button className="ghost-btn" onClick={onClose}>
-            取消
+            {t("取消")}
           </button>
           <button
             className={danger ? "danger-btn" : "primary-btn"}

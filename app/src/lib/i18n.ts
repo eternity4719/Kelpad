@@ -1,0 +1,220 @@
+// 界面语言。代码里直接写中文原文、外面包 t():中文时原样返回,别的语言按对照表换;
+// 对照表里没有的原样显示中文(漏翻一眼就能看出来)。占位符写 {名字},t("{n} 个文件", { n: 3 })
+import { useSyncExternalStore } from "react";
+import { invoke } from "@tauri-apps/api/core";
+
+export type Lang = "zh-CN" | "en";
+
+/** 设置里的选项;null = 跟随系统 */
+export const LANG_OPTIONS: { id: Lang | null; label: string }[] = [
+  { id: null, label: "跟随系统" },
+  { id: "zh-CN", label: "简体中文" },
+  { id: "en", label: "English" },
+];
+
+export const LANG_EVENT = "kelpad-lang";
+
+const detect = (): Lang => (navigator.language.toLowerCase().startsWith("zh") ? "zh-CN" : "en");
+
+let lang: Lang = detect();
+const subscribers = new Set<() => void>();
+
+export const getLang = () => lang;
+
+/** 按设置切换语言(null 跟随系统);后端的报错和状态提示跟着切 */
+export function setLanguage(pref: string | null) {
+  const next: Lang = pref === "en" || pref === "zh-CN" ? pref : detect();
+  void invoke("set_language", { lang: next });
+  if (next === lang) return;
+  lang = next;
+  document.documentElement.lang = next;
+  subscribers.forEach((f) => f());
+  window.dispatchEvent(new Event(LANG_EVENT));
+}
+
+/** 在根组件里调一次:语言变了整个界面重新渲染 */
+export function useLang(): Lang {
+  return useSyncExternalStore(
+    (cb) => {
+      subscribers.add(cb);
+      return () => subscribers.delete(cb);
+    },
+    () => lang,
+  );
+}
+
+export function t(zh: string, vars?: Record<string, string | number>): string {
+  const s = lang === "zh-CN" ? zh : (EN[zh] ?? zh);
+  if (!vars) return s;
+  return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+}
+
+const EN: Record<string, string> = {
+  // 通用
+  "跟随系统": "Follow system",
+  "关闭 (Esc)": "Close (Esc)",
+  "取消": "Cancel",
+  "刷新": "Refresh",
+  "读取中…": "Loading…",
+  "{n} 个文件": "{n} files",
+  "{n} 行": "{n} lines",
+  "第 {n} 行": "line {n}",
+  "纯文本": "Plain text",
+
+  // 项目、欢迎页、目录树
+  "项目": "Projects",
+  "添加项目文件夹": "Add project folder",
+  "选择项目文件夹": "Choose a project folder",
+  "从列表移除(不会删除文件)": "Remove from list (files are kept)",
+  "一个窗口管所有项目:多标签终端、目录树、看代码、Git。": "One window for all your projects: tabbed terminals, file tree, code viewer and Git.",
+  "项目会记在左边的列表里,下次打开还在。": "Projects stay in the list on the left for next time.",
+
+  // 代码窗
+  "关闭这个文件 (Ctrl+W)": "Close this file (Ctrl+W)",
+  "二进制文件({size}),不预览": "Binary file ({size}), not shown",
+  "文件太大({size}),不打开": "File too large ({size}), not opened",
+
+  // 快速打开、搜索
+  "在 {n} 个文件里找…": "Search {n} files…",
+  "正在列出文件…": "Listing files…",
+  "没有匹配的文件": "No matching files",
+  "全项目搜索": "Search in project",
+  "{files} 个文件 · {hits} 处": "{files} files · {hits} matches",
+  "(只显示前这么多)": " (showing the first ones only)",
+  "搜索整个项目(至少两个字)": "Search the whole project (at least 2 characters)",
+  "区分大小写": "Match case",
+  "正则表达式": "Regular expression",
+  "没找到": "No results",
+
+  // 终端
+  "新开终端 (Ctrl+Shift+T)": "New terminal (Ctrl+Shift+T)",
+  "选择终端类型": "Choose terminal type",
+  "取消分屏": "Unsplit",
+  "左右分屏(右边新开一个终端)": "Split (opens a new terminal on the right)",
+  "命令提示符": "Command Prompt",
+  "[进程已退出,代码 {code}]": "[process exited with code {code}]",
+
+  // 状态栏
+  "切换分支": "Switch branch",
+  "(游离 HEAD)": "(detached HEAD)",
+  "领先 / 落后远端": "Ahead / behind remote",
+  "问题": "Problems",
+  "语言服务": "Language servers",
+  "Git 面板 (Ctrl+Shift+G)": "Git panel (Ctrl+Shift+G)",
+  "设置:字体、字号、语言 (Ctrl+,)": "Settings: fonts, language (Ctrl+,)",
+
+  // 语言服务
+  "{n} 条": "{n}",
+  "打开的文件里没有问题": "No problems in open files",
+  "启动中": "Starting",
+  "运行中": "Running",
+  "已停止": "Stopped",
+  "没装": "Not installed",
+  "已关闭": "Disabled",
+  "打开设置": "Open settings",
+  "还没有启动任何语言服务": "No language server has started yet",
+  "重启": "Restart",
+  "停止": "Stop",
+  "打开某种语言的文件时自动启动对应的语言服务,用来在代码里标出报错。Kotlin 用 kotlin-lsp,TS/JS 用 typescript-language-server,Rust 用 rust-analyzer,Java 用 jdtls,Python 用 pyright,Go 用 gopls;没装的不会启动。刚启动时要导入工程、建索引,头几十秒的报错不准。":
+    "Opening a file starts the matching language server, which marks errors in the code. Kotlin uses kotlin-lsp, TS/JS typescript-language-server, Rust rust-analyzer, Java jdtls, Python pyright, Go gopls; servers that aren't installed are skipped. A server first imports the project and builds its index, so errors in the first few dozen seconds may be inaccurate.",
+
+  // 设置
+  "设置": "Settings",
+  "语言": "Language",
+  "界面文字用哪种语言": "Language of the interface",
+  "界面": "Interface",
+  "按钮、目录树、标签、弹窗;字号会把整个界面一起放大缩小": "Buttons, file tree, tabs and popups; the size scales the whole interface",
+  "代码": "Code",
+  "看代码和 diff": "Code viewer and diffs",
+  "终端": "Terminal",
+  "建议用等宽字体,不然字会对不齐": "Use a monospaced font, or columns won't line up",
+  "保存设置失败": "Failed to save settings",
+  "恢复默认": "Reset to defaults",
+  "Git 远端参数、语言服务这些在 settings.json 里手写": "Git remote args and language servers are edited by hand in settings.json",
+  "编辑 settings.json": "Edit settings.json",
+  "默认({font})": "Default ({font})",
+  "小一号": "Smaller",
+  "大一号": "Larger",
+  "字体框里可以从本机装的字体里挑,也可以直接输入名字;没装的字体会退回默认。改完立刻生效,自动保存。":
+    "Pick an installed font or type any name; fonts that aren't installed fall back to the default. Changes apply immediately and are saved automatically.",
+  "本机没有叫这个的字体,照样能用:没装会退回默认": "No installed font has this name; it falls back to the default if missing",
+
+  // Git:面板
+  "这个文件夹不是 Git 仓库": "This folder isn't a Git repository",
+  "已提交": "Committed",
+  "提交失败": "Commit failed",
+  "推送完成": "Pushed",
+  "拉取完成": "Pulled",
+  "抓取完成": "Fetched",
+  "推送失败": "Push failed",
+  "拉取失败": "Pull failed",
+  "抓取失败": "Fetch failed",
+  "切换 / 新建分支": "Switch / create branch",
+  "拉取(只快进)": "Pull (fast-forward only)",
+  ",落后 {n}": ", {n} behind",
+  "推送": "Push",
+  ",领先 {n}": ", {n} ahead",
+  "抓取远端并刷新": "Fetch from remote",
+  "提交信息(Ctrl+Enter 提交)": "Commit message (Ctrl+Enter to commit)",
+  "提交 {n} 个已暂存的改动": "Commit {n} staged changes",
+  "提交全部 {n} 个改动": "Commit all {n} changes",
+  "没有要提交的改动": "Nothing to commit",
+  "已暂存 {n}": "Staged {n}",
+  "全部取消暂存": "Unstage all",
+  "打开文件": "Open file",
+  "取消暂存": "Unstage",
+  "改动 {n}": "Changes {n}",
+  "全部撤销": "Discard all",
+  "全部暂存": "Stage all",
+  "没有改动": "No changes",
+  "撤销改动": "Discard changes",
+  "暂存": "Stage",
+  "历史": "History",
+  "当前分支": "Current branch",
+  "全部分支": "All branches",
+  "还没有提交": "No commits yet",
+
+  // Git:暂存、撤销
+  "暂存失败": "Stage failed",
+  "取消暂存失败": "Unstage failed",
+  "撤销": "Discard",
+  "确定撤销这些改动吗?撤销后找不回来。": "Discard these changes? This can't be undone.",
+  "其中 {n} 个是新文件,会直接删掉。": "{n} of them are new files and will be deleted.",
+  "已撤销": "Discarded",
+  "撤销失败": "Discard failed",
+
+  // Git:状态
+  "已修改": "Modified",
+  "新增": "Added",
+  "已删除": "Deleted",
+  "改名": "Renamed",
+  "复制": "Copied",
+  "未跟踪": "Untracked",
+  "类型变化": "Type changed",
+  "已暂存": "Staged",
+  "未暂存": "Unstaged",
+  "刚刚": "just now",
+  "{n} 分钟前": "{n} min ago",
+  "{n} 小时前": "{n} h ago",
+  "{n} 天前": "{n} d ago",
+
+  // Git:diff、提交详情、分支
+  "新文件": "New file",
+  "红色删掉的、绿色新加的": "Red removed, green added",
+  "左边改动前,右边改动后": "Left before, right after",
+  "上一处改动": "Previous change",
+  "下一处改动": "Next change",
+  "改成左右并排": "Side by side",
+  "改成上下内联": "Inline",
+  "二进制文件,不显示对比": "Binary file, no diff shown",
+  "已复制": "Copied!",
+  "复制提交号": "Copy hash",
+  "这次提交没有改文件": "This commit changes no files",
+  "读不到分支": "Couldn't read branches",
+  "已新建并切到 {name}": "Created and switched to {name}",
+  "已切到 {name}": "Switched to {name}",
+  "新建分支失败": "Failed to create branch",
+  "切换分支失败": "Failed to switch branch",
+  "输入分支名过滤;回车切过去,没有就新建": "Type to filter; Enter switches, or creates the branch if missing",
+  "新建分支": "Create branch",
+};

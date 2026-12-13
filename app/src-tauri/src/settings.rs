@@ -25,6 +25,8 @@ pub struct Settings {
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Appearance {
+    /// 界面语言:zh-CN / en,不填跟随系统
+    pub language: Option<String>,
     pub ui_font: Option<String>,
     pub ui_size: Option<f64>,
     pub code_font: Option<String>,
@@ -89,8 +91,12 @@ pub fn save_appearance(app: AppHandle, appearance: Appearance) -> Result<(), Str
     let path = settings_path(&app)?;
     let raw = fs::read_to_string(&path).map_err(|e| e.to_string())?;
     let mut doc: serde_json::Value =
-        serde_json::from_str(raw.trim_start_matches('\u{feff}')).map_err(|e| format!("settings.json 格式不对,先改好再保存:{e}"))?;
-    let obj = doc.as_object_mut().ok_or("settings.json 最外层要是 {}")?;
+        serde_json::from_str(raw.trim_start_matches('\u{feff}')).map_err(|e| {
+            crate::tr!("settings.json 格式不对,先改好再保存:{e}", "settings.json is invalid, fix it before saving: {e}")
+        })?;
+    let obj = doc
+        .as_object_mut()
+        .ok_or_else(|| crate::tr!("settings.json 最外层要是 {{}}", "settings.json must be a {{}} object"))?;
     obj.insert("appearance".into(), serde_json::to_value(appearance).map_err(|e| e.to_string())?);
     let text = serde_json::to_string_pretty(&doc).map_err(|e| e.to_string())?;
     fs::write(&path, text + "\n").map_err(|e| e.to_string())

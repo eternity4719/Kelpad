@@ -72,7 +72,7 @@ fn command_for(shell: &str) -> Result<CommandBuilder, String> {
             c.args(["--login", "-i"]);
             c
         }
-        other => return Err(format!("不认识的终端类型:{other}")),
+        other => return Err(crate::tr!("不认识的终端类型:{other}", "Unknown shell: {other}")),
     };
     Ok(cmd)
 }
@@ -90,7 +90,7 @@ pub fn pty_spawn(
 ) -> Result<(), String> {
     let pair = native_pty_system()
         .openpty(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 })
-        .map_err(|e| format!("开终端失败:{e}"))?;
+        .map_err(|e| crate::tr!("开终端失败:{e}", "Failed to open terminal: {e}"))?;
 
     let mut cmd = command_for(&shell)?;
     cmd.cwd(&cwd);
@@ -100,7 +100,7 @@ pub fn pty_spawn(
     cmd.env("COLORTERM", "truecolor");
     cmd.env("TERM_PROGRAM", "Kelpad");
 
-    let mut child = pair.slave.spawn_command(cmd).map_err(|e| format!("启动 {shell} 失败:{e}"))?;
+    let mut child = pair.slave.spawn_command(cmd).map_err(|e| crate::tr!("启动 {shell} 失败:{e}", "Failed to start {shell}: {e}"))?;
     drop(pair.slave);
 
     let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;

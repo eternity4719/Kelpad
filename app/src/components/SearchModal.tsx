@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { CaseSensitive, Loader2, Regex } from "lucide-react";
 import { Modal } from "./Modal";
+import { t } from "../lib/i18n";
 
 type Hit = { path: string; line: number; col: number; len: number; text: string };
 
@@ -76,10 +77,11 @@ export function SearchModal({ root, initial, onOpen, onClose }: Props) {
 
   const title = (
     <span className="diff-title">
-      全项目搜索
+      {t("全项目搜索")}
       {result && (
         <span className="dim small">
-          {groups.length} 个文件 · {result.hits.length} 处{result.truncated ? "(只显示前这么多)" : ""}
+          {t("{files} 个文件 · {hits} 处", { files: groups.length, hits: result.hits.length })}
+          {result.truncated ? t("(只显示前这么多)") : ""}
         </span>
       )}
     </span>
@@ -92,14 +94,14 @@ export function SearchModal({ root, initial, onOpen, onClose }: Props) {
           <input
             className="picker-input"
             autoFocus
-            placeholder="搜索整个项目(至少两个字)"
+            placeholder={t("搜索整个项目(至少两个字)")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <button className={`toggle${cased ? " on" : ""}`} title="区分大小写" onClick={() => setCased((v) => !v)}>
+          <button className={`toggle${cased ? " on" : ""}`} title={t("区分大小写")} onClick={() => setCased((v) => !v)}>
             <CaseSensitive size={16} />
           </button>
-          <button className={`toggle${regex ? " on" : ""}`} title="正则表达式" onClick={() => setRegex((v) => !v)}>
+          <button className={`toggle${regex ? " on" : ""}`} title={t("正则表达式")} onClick={() => setRegex((v) => !v)}>
             <Regex size={16} />
           </button>
           {loading && <Loader2 size={16} className="spin dim" />}
@@ -121,7 +123,7 @@ export function SearchModal({ root, initial, onOpen, onClose }: Props) {
               ))}
             </div>
           ))}
-          {result && result.hits.length === 0 && <div className="panel-empty">没找到</div>}
+          {result && result.hits.length === 0 && <div className="panel-empty">{t("没找到")}</div>}
         </div>
       </div>
     </Modal>

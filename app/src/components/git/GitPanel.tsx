@@ -16,6 +16,7 @@ import {
 import { baseName } from "../../lib/api";
 import { gitCommit, gitLog, gitRemote, splitChanges, type Change, type Commit, type GitStatus } from "../../lib/git";
 import { HistoryList } from "./HistoryList";
+import { t } from "../../lib/i18n";
 
 type Props = {
   root: string;
@@ -87,12 +88,12 @@ export function GitPanel(props: Props) {
     if (status?.isRepo) loadLog();
   }, [status?.branch, status?.ahead, status?.behind]);
 
-  if (!status) return <div className="git-panel"><div className="panel-empty">读取中…</div></div>;
+  if (!status) return <div className="git-panel"><div className="panel-empty">{t("读取中…")}</div></div>;
   if (!status.isRepo) {
     return (
       <div className="git-panel">
         <div className="section-head"><span>Git</span></div>
-        <div className="panel-empty">这个文件夹不是 Git 仓库</div>
+        <div className="panel-empty">{t("这个文件夹不是 Git 仓库")}</div>
       </div>
     );
   }
@@ -118,20 +119,21 @@ export function GitPanel(props: Props) {
       try {
         const out = await gitCommit(root, message.trim(), commitAll, false);
         setMessage("");
-        toast("ok", "已提交", out.split("\n")[0]);
+        toast("ok", t("已提交"), out.split("\n")[0]);
       } catch (e) {
-        toast("error", "提交失败", String(e));
+        toast("error", t("提交失败"), String(e));
       }
     });
 
   const remote = (op: "push" | "pull" | "fetch") =>
     run(op, async () => {
-      const name = { push: "推送", pull: "拉取", fetch: "抓取" }[op];
+      const done = { push: "推送完成", pull: "拉取完成", fetch: "抓取完成" }[op];
+      const failed = { push: "推送失败", pull: "拉取失败", fetch: "抓取失败" }[op];
       try {
         const out = await gitRemote(root, op);
-        toast("ok", `${name}完成`, out.trim() || undefined);
+        toast("ok", t(done), out.trim() || undefined);
       } catch (e) {
-        toast("error", `${name}失败`, String(e));
+        toast("error", t(failed), String(e));
       }
     });
 
@@ -140,28 +142,28 @@ export function GitPanel(props: Props) {
   return (
     <div className="git-panel">
       <div className="git-head">
-        <button className="branch-btn" onClick={props.onBranches} title="切换 / 新建分支">
+        <button className="branch-btn" onClick={props.onBranches} title={t("切换 / 新建分支")}>
           <GitBranch size={14} />
-          <span className="ellipsis">{status.branch ?? "(游离 HEAD)"}</span>
+          <span className="ellipsis">{status.branch ?? t("(游离 HEAD)")}</span>
           <ChevronDown size={13} className="dim" />
         </button>
         <span className="spacer" />
-        <button className="icon-btn" title={`拉取(只快进)${status.behind ? `,落后 ${status.behind}` : ""}`} disabled={!!busy} onClick={() => remote("pull")}>
+        <button className="icon-btn" title={t("拉取(只快进)") + (status.behind ? t(",落后 {n}", { n: status.behind }) : "")} disabled={!!busy} onClick={() => remote("pull")}>
           {spin("pull", <ArrowDownToLine size={15} />)}
           {status.behind > 0 && <span className="count">{status.behind}</span>}
         </button>
-        <button className="icon-btn" title={`推送${status.ahead ? `,领先 ${status.ahead}` : ""}`} disabled={!!busy} onClick={() => remote("push")}>
+        <button className="icon-btn" title={t("推送") + (status.ahead ? t(",领先 {n}", { n: status.ahead }) : "")} disabled={!!busy} onClick={() => remote("push")}>
           {spin("push", <ArrowUpFromLine size={15} />)}
           {status.ahead > 0 && <span className="count">{status.ahead}</span>}
         </button>
-        <button className="icon-btn" title="抓取远端并刷新" disabled={!!busy} onClick={() => remote("fetch")}>
+        <button className="icon-btn" title={t("抓取远端并刷新")} disabled={!!busy} onClick={() => remote("fetch")}>
           {spin("fetch", <RefreshCw size={14} />)}
         </button>
       </div>
 
       <div className="commit-box">
         <textarea
-          placeholder="提交信息(Ctrl+Enter 提交)"
+          placeholder={t("提交信息(Ctrl+Enter 提交)")}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           onKeyDown={(e) => {
@@ -174,10 +176,10 @@ export function GitPanel(props: Props) {
         <button className="primary-btn full" disabled={!canCommit} onClick={() => void doCommit()}>
           {busy === "commit" ? <Loader2 size={15} className="spin" /> : null}
           {staged.length > 0
-            ? `提交 ${staged.length} 个已暂存的改动`
+            ? t("提交 {n} 个已暂存的改动", { n: staged.length })
             : unstaged.length > 0
-              ? `提交全部 ${unstaged.length} 个改动`
-              : "没有要提交的改动"}
+              ? t("提交全部 {n} 个改动", { n: unstaged.length })
+              : t("没有要提交的改动")}
         </button>
       </div>
 
@@ -185,8 +187,8 @@ export function GitPanel(props: Props) {
         {staged.length > 0 && (
           <>
             <div className="sub-head">
-              <span>已暂存 {staged.length}</span>
-              <button className="icon-btn" title="全部取消暂存" onClick={() => props.onUnstage(staged)}>
+              <span>{t("已暂存 {n}", { n: staged.length })}</span>
+              <button className="icon-btn" title={t("全部取消暂存")} onClick={() => props.onUnstage(staged)}>
                 <Minus size={14} />
               </button>
             </div>
@@ -198,11 +200,11 @@ export function GitPanel(props: Props) {
                 actions={
                   <>
                     {c.code !== "D" && (
-                      <button className="icon-btn" title="打开文件" onClick={() => props.onOpenFile(c.path)}>
+                      <button className="icon-btn" title={t("打开文件")} onClick={() => props.onOpenFile(c.path)}>
                         <FileText size={13} />
                       </button>
                     )}
-                    <button className="icon-btn" title="取消暂存" onClick={() => props.onUnstage([c])}>
+                    <button className="icon-btn" title={t("取消暂存")} onClick={() => props.onUnstage([c])}>
                       <Minus size={14} />
                     </button>
                   </>
@@ -212,19 +214,19 @@ export function GitPanel(props: Props) {
           </>
         )}
         <div className="sub-head">
-          <span>改动 {unstaged.length}</span>
+          <span>{t("改动 {n}", { n: unstaged.length })}</span>
           {unstaged.length > 0 && (
             <span>
-              <button className="icon-btn" title="全部撤销" onClick={() => props.onDiscard(unstaged)}>
+              <button className="icon-btn" title={t("全部撤销")} onClick={() => props.onDiscard(unstaged)}>
                 <Undo2 size={13} />
               </button>
-              <button className="icon-btn" title="全部暂存" onClick={() => props.onStage(unstaged)}>
+              <button className="icon-btn" title={t("全部暂存")} onClick={() => props.onStage(unstaged)}>
                 <Plus size={14} />
               </button>
             </span>
           )}
         </div>
-        {unstaged.length === 0 && staged.length === 0 && <div className="panel-empty small">没有改动</div>}
+        {unstaged.length === 0 && staged.length === 0 && <div className="panel-empty small">{t("没有改动")}</div>}
         {unstaged.map((c) => (
           <ChangeRow
             key={"u" + c.path}
@@ -233,14 +235,14 @@ export function GitPanel(props: Props) {
             actions={
               <>
                 {c.code !== "D" && !c.path.endsWith("/") && (
-                  <button className="icon-btn" title="打开文件" onClick={() => props.onOpenFile(c.path)}>
+                  <button className="icon-btn" title={t("打开文件")} onClick={() => props.onOpenFile(c.path)}>
                     <FileText size={13} />
                   </button>
                 )}
-                <button className="icon-btn" title="撤销改动" onClick={() => props.onDiscard([c])}>
+                <button className="icon-btn" title={t("撤销改动")} onClick={() => props.onDiscard([c])}>
                   <Undo2 size={13} />
                 </button>
-                <button className="icon-btn" title="暂存" onClick={() => props.onStage([c])}>
+                <button className="icon-btn" title={t("暂存")} onClick={() => props.onStage([c])}>
                   <Plus size={14} />
                 </button>
               </>
@@ -250,13 +252,13 @@ export function GitPanel(props: Props) {
       </div>
 
       <div className="sub-head history-head">
-        <span>历史</span>
+        <span>{t("历史")}</span>
         <span className="seg">
           <button className={!props.historyAll ? "on" : ""} onClick={() => props.setHistoryAll(false)}>
-            当前分支
+            {t("当前分支")}
           </button>
           <button className={props.historyAll ? "on" : ""} onClick={() => props.setHistoryAll(true)}>
-            全部分支
+            {t("全部分支")}
           </button>
         </span>
       </div>
