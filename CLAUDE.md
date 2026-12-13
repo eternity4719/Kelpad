@@ -52,7 +52,12 @@ MCP(`core/src/mcp.rs` + `app/src/hooks/useMcp.ts` + `app/src/lib/termRegistry.ts
 后端只做 JSON-RPC(Streamable HTTP 里「POST 一条、直接回 JSON」那部分,不推流)和口令核对(`mcp-token` 存配置目录,重启不变),
 工具调用转成 `mcp-request` 事件给界面,界面做完调 `mcp_reply`;**加工具要两边一起改**(`mcp.rs` 的 `tools()` 写说明,`useMcp.ts` 的 `run` 写做法)。
 桌面版单独听 127.0.0.1:7717(核对 Host 防 DNS 重绑定,`settings.json` 的 `mcpPort` 改端口);网页版挂在 axum 的 `/mcp`,只有前台那个网页响应。
-读终端读 xterm 画好的屏幕(`readScreen`),不是原始输出;往终端输入、关终端只许对 AI 自己开的(`mcpOwned`)。
+读终端读 xterm 画好的屏幕(`readScreen`,从最后一行有字的往上数,别从屏幕最底下数:输出少时底下全空,会读成空的),不是原始输出;
+终端状态标记(`set_terminal_status`)存在标签上(`TermTab.status`),只在页面内存里,刷新就没;每个终端的环境变量有 `KELPAD_TERMINAL_ID`,里面的 cc 靠它标自己。
+自定义状态栏在 `core/src/statusline.rs`(`settings.json` 的 `statusLine`,`proc::shell` 跑,5 秒超时,取第一行),
+界面 `hooks/useStatusLine.ts` 定时调、`lib/ansi.ts` 解颜色。「文件打开方式」= `appearance.codeLayout`(popup / tabs),
+tabs 时 `CodeModal` 以 `inline` 嵌进终端区域,中间显示文件还是终端记在 `ProjectView.fileShown`。
+往终端输入、关终端只许对 AI 自己开的(`mcpOwned`)。
 藏着开的终端量不出尺寸,先给 120×40,切过去再按实际大小量(不然只有十来列宽,cc 全挤成一条)。
 本机测法:`%APPDATA%\com.kelpad.app\mcp-token` 拿口令,curl POST `http://127.0.0.1:7717/mcp`;**请求体里的路径写正斜杠**(bash 会把 `\\` 吃成一个,JSON 就坏了)。
 

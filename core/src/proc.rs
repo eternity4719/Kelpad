@@ -40,6 +40,23 @@ pub fn hidden(program: &Path) -> Command {
     cmd
 }
 
+/// 用系统的 shell 跑一整条命令行(用户在设置里写的,比如自定义状态栏):Windows 走 cmd /c,Linux 走 sh -c
+pub fn shell(command: &str) -> Command {
+    #[cfg(windows)]
+    {
+        let mut cmd = hidden(Path::new("cmd.exe"));
+        // /s 加整体引号:命令里自己带引号的(路径有空格)也原样交给 cmd
+        cmd.raw_arg(format!("/d /s /c \"{command}\""));
+        cmd
+    }
+    #[cfg(unix)]
+    {
+        let mut cmd = hidden(Path::new("sh"));
+        cmd.arg("-c").arg(command);
+        cmd
+    }
+}
+
 /// 在 PATH 里找程序(Windows 按 PATHEXT 补扩展名)。传的是绝对路径就只看它在不在
 pub fn which(name: &str) -> Option<PathBuf> {
     let direct = Path::new(name);

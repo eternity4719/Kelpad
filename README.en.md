@@ -220,6 +220,9 @@ Setup: Settings → AI access (MCP) → "Copy setup command", paste it into a te
 - The desktop version listens on `127.0.0.1:7717` only (change it with `mcpPort` in `settings.json`); the web version serves it at `/mcp` on its own address. Both require the token.
 - Reading a terminal returns what it shows on screen, so full-screen programs like cc and vim read exactly as you see them.
 - The AI can only type into and close terminals it opened; terminals you opened are read-only to it.
+- The AI can mark a terminal tab (running / done / failed, plus one line): a dot appears on the tab and its project, the status bar sums them up,
+  and one click jumps to a tab with a result. Each terminal has its own id in the environment variable `KELPAD_TERMINAL_ID`,
+  so a cc running inside Kelpad can mark itself done when it finishes.
 
 ## ⌨️ Keyboard shortcuts
 
@@ -251,6 +254,9 @@ Themes are picked the way Zed does it: <kbd>Ctrl</kbd>+<kbd>K</kbd> then <kbd>Ct
 and the whole interface previews each theme, <kbd>Enter</kbd> applies it and <kbd>Esc</kbd> goes back. Built in: Kelpad Dark, One Dark / Light, Ayu Dark / Light,
 Gruvbox Dark / Light, Solarized Dark / Light and Rosé Pine / Dawn; the interface, syntax highlighting and terminal colors all change together.
 
+**How files open**: in a popup by default (<kbd>Esc</kbd> takes you back to the terminal), or "Tabs next to terminals": open files sit after
+the terminal tabs, the center shows whichever you click, and <kbd>Ctrl</kbd>+<kbd>W</kbd> closes the current file.
+
 Things you rarely change go in `settings.json` (Settings has a button that opens it in Notepad) and take effect on save:
 
 ```jsonc
@@ -266,7 +272,10 @@ Things you rarely change go in `settings.json` (Settings has a button that opens
   "languageServers": {
     "java": { "disabled": true },
     "kotlin": { "command": "D:/tools/kotlin-lsp/bin/intellij-server.exe", "args": ["--stdio"] }
-  }
+  },
+  // Custom status line (like Claude Code's statusLine): run this command in the current project every few seconds and show
+  // the first line of its output in the status bar, ANSI colors included; stdin gets {"project": {"name", "path"}, "file": current file}
+  "statusLine": { "command": "node D:/tools/kelpad-status.js", "intervalSeconds": 5 }
 }
 ```
 

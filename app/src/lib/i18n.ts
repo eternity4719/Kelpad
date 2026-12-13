@@ -160,6 +160,10 @@ const EN: Record<string, string> = {
   "终端": "Terminal",
   "外观": "Appearance",
   "文件打开方式": "How files open",
+  "自定义状态栏(settings.json 的 statusLine)": "Custom status line (statusLine in settings.json)",
+  "状态栏命令出错": "Status line command failed",
+  "AI 标记的终端:进行中 {r} · 完成 {d} · 出错 {e}(点了跳到有结果的那个)":
+    "Terminals marked by AI: {r} running · {d} done · {e} failed (click to jump to one with a result)",
   "弹窗:看完 Esc 回到终端;同一排标签:文件和终端排在一起,点哪个看哪个":
     "Popup: press Esc to get back to the terminal. Tabs: files sit next to terminals in one tab row; click whichever you want to see",
   "弹窗": "Popup",

@@ -25,7 +25,9 @@ These tools act on the Kelpad window the user is looking at. \
 To hand a task to another project without loading it into your own context: open_project(path), \
 new_terminal(project, command: \"claude\"), then send_to_terminal(id, task) and poll read_terminal(id) until it is done \
 (the first run in a folder may ask to trust it; read the screen and answer). \
-You can only type into and close terminals you opened yourself; read_terminal works on any tab.";
+You can only type into and close terminals you opened yourself; read_terminal works on any tab. \
+Use set_terminal_status to show progress on a tab (running / done / error); an AI running inside a Kelpad terminal \
+finds its own tab id in the environment variable KELPAD_TERMINAL_ID and can mark itself done when it finishes.";
 
 #[derive(Clone)]
 pub struct Mcp(Arc<Inner>);
@@ -267,6 +269,15 @@ fn tools() -> Value {
                 "text": { "type": "string" },
                 "enter": { "type": "boolean", "description": "Press Enter after the text (default true)" }
             }), &["id", "text"]),
+        },
+        {
+            "name": "set_terminal_status",
+            "description": "Mark a terminal tab so the user sees progress at a glance: a colored dot on the tab and its project, plus a summary in the status bar. Use \"running\" while a task is in progress, \"done\" or \"error\" when it finishes (with a one-line message), \"none\" to clear. If you are an AI running inside a Kelpad terminal, your own tab id is in the environment variable KELPAD_TERMINAL_ID (run `echo $env:KELPAD_TERMINAL_ID` in PowerShell or `echo $KELPAD_TERMINAL_ID` in bash).",
+            "inputSchema": obj(json!({
+                "id": { "type": "integer" },
+                "state": { "type": "string", "enum": ["running", "done", "error", "none"] },
+                "message": { "type": "string", "description": "One short line, e.g. what finished or what failed" }
+            }), &["id", "state"]),
         },
         {
             "name": "close_terminal",

@@ -11,6 +11,8 @@ type Props = {
   onAdd: () => void;
   onRemove: (id: string) => void;
   onMove: (from: number, to: number) => void;
+  /** 项目里终端标签上 AI 标的状态(出错 > 完成 > 进行中),在项目名后面画个点 */
+  marks?: Record<string, "running" | "done" | "error">;
 };
 
 /** 名字首字母配个固定颜色,一眼认出是哪个项目 */
@@ -25,7 +27,7 @@ export function avatarColor(name: string): string {
 /** 按下后移动超过这么多像素才算拖动,不然就是点击 */
 const DRAG_THRESHOLD = 4;
 
-export function ProjectList({ projects, activeId, onSelect, onAdd, onRemove, onMove }: Props) {
+export function ProjectList({ projects, activeId, onSelect, onAdd, onRemove, onMove, marks }: Props) {
   // 拖动排序用指针事件自己做:Tauri 开了「拖文件进窗口」,Windows 上网页自带的拖放就不能用了
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const start = useRef<{ index: number; y: number; moved: boolean } | null>(null);
@@ -89,6 +91,7 @@ export function ProjectList({ projects, activeId, onSelect, onAdd, onRemove, onM
               {p.name.slice(0, 1).toUpperCase()}
             </span>
             <span className="project-name">{p.name}</span>
+            {marks?.[p.id] && <span className={`status-dot ${marks[p.id]}`} />}
             <button
               className="icon-btn remove"
               title={t("从列表移除(不会删除文件)")}

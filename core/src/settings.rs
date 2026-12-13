@@ -20,6 +20,8 @@ pub struct Settings {
     pub appearance: Appearance,
     /// 桌面版 MCP 服务听本机哪个端口,不填用 7717;改了重启 Kelpad 生效
     pub mcp_port: Option<u16>,
+    /// 自定义状态栏:定时跑一条命令,第一行输出显示在状态栏(见 statusline.rs)
+    pub status_line: Option<crate::statusline::StatusLine>,
 }
 
 pub const DEFAULT_MCP_PORT: u16 = 7717;

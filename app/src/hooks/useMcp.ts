@@ -6,6 +6,7 @@ import { fileMtime, pathIsDir } from "../lib/api";
 import { pathKey } from "../lib/lsp";
 import { bracketedPaste, mcpOwned, readScreen, setStartupCommand } from "../lib/termRegistry";
 import type { ProjectTerms } from "./useTerminals";
+import type { TermStatus } from "../components/TerminalPane";
 
 type Project = { id: string; name: string; path: string };
 
@@ -18,6 +19,7 @@ export type McpContext = {
   terms: Record<string, ProjectTerms>;
   openTerminal: (pid: string, label?: string) => number | null;
   closeTerminal: (pid: string, id: number) => void;
+  setTerminalStatus: (pid: string, id: number, status: TermStatus | undefined) => void;
 };
 
 type Request = { id: number; tool: string; args: Record<string, unknown> };
@@ -87,6 +89,7 @@ async function run(ctx: McpContext, tool: string, a: Record<string, unknown>): P
           title: tab.title || tab.label,
           byYou: mcpOwned.has(tab.id),
           exited: !!tab.exited,
+          status: tab.status ?? null,
         }));
       });
 
@@ -121,6 +124,17 @@ async function run(ctx: McpContext, tool: string, a: Record<string, unknown>): P
         await ptyWrite(id, "\r");
       }
       return "sent";
+    }
+
+    case "set_terminal_status": {
+      const id = Number(a.id);
+      const pid = ownerOf(ctx, id);
+      if (!pid) throw `no terminal ${id}`;
+      const state = a.state;
+      if (state !== "running" && state !== "done" && state !== "error" && state !== "none") throw `bad state: ${String(state)}`;
+      const message = typeof a.message === "string" && a.message.trim() ? a.message.trim() : undefined;
+      ctx.setTerminalStatus(pid, id, state === "none" ? undefined : { state, message });
+      return "ok";
     }
 
     case "close_terminal": {

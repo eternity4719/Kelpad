@@ -218,6 +218,8 @@ B 那边的 cc 只读 B 自己的 `CLAUDE.md` / `AGENTS.md`,A 这边的上下文
 - 桌面版只听本机 `127.0.0.1:7717`(端口可在 `settings.json` 里用 `mcpPort` 改),网页版在自己地址的 `/mcp` 下;都要带口令。
 - 读屏幕读的是终端画出来的内容,cc、vim 这类全屏程序也和你看到的一样。
 - AI 只能往自己开的终端里输入、只能关自己开的;你开的终端它只能读。
+- AI 能给终端标签标状态(进行中 / 完成 / 出错 + 一句话):标签和项目名后面出现小圆点,状态栏汇总,点一下跳到有结果的那个。
+  每个终端的环境变量里有它自己的编号 `KELPAD_TERMINAL_ID`,在 Kelpad 终端里跑的 cc 做完活可以自己标「完成」。
 
 ## ⌨️ 快捷键
 
@@ -249,6 +251,9 @@ B 那边的 cc 只读 B 自己的 `CLAUDE.md` / `AGENTS.md`,A 这边的上下文
 回车定下来,<kbd>Esc</kbd> 换回原来的。自带 Kelpad Dark、One Dark / Light、Ayu Dark / Light、Gruvbox Dark / Light、
 Solarized Dark / Light、Rosé Pine / Dawn,界面、代码高亮、终端颜色一起换。
 
+**文件打开方式**:默认弹窗(看完 <kbd>Esc</kbd> 回到终端);也可以选「和终端同一排标签」,打开的文件排在终端标签后面,
+点哪个中间显示哪个,<kbd>Ctrl</kbd>+<kbd>W</kbd> 关当前文件。
+
 不常改的在 `settings.json` 里手写(设置弹窗里有按钮用记事本打开),保存即生效:
 
 ```jsonc
@@ -263,7 +268,10 @@ Solarized Dark / Light、Rosé Pine / Dawn,界面、代码高亮、终端颜色�
   "languageServers": {
     "java": { "disabled": true },
     "kotlin": { "command": "D:/tools/kotlin-lsp/bin/intellij-server.exe", "args": ["--stdio"] }
-  }
+  },
+  // 自定义状态栏(和 Claude Code 的 statusLine 一样):每隔几秒在当前项目目录跑这条命令,
+  // 输出的第一行显示在底部状态栏,可以带颜色(ANSI 转义码);标准输入给 {"project": {"name", "path"}, "file": 当前文件}
+  "statusLine": { "command": "node D:/tools/kelpad-status.js", "intervalSeconds": 5 }
 }
 ```
 

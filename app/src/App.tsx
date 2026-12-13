@@ -1,7 +1,7 @@
 // 整个窗口:左边项目列表 + 目录树,中间上面看代码、下面终端,右边 Git 面板,最底下状态栏。
 // 每个项目各有一套打开的文件和终端,切项目只换显示,终端进程不停。
 // 临时查看的东西(diff、提交详情、搜索、问题列表)一律弹窗,主布局不动
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import { baseName, lastSep, listShells, pathIsDir, relativePath, revealInExplorer, startupFolder, type Entry, type ShellInfo } from "./lib/api";
@@ -15,6 +15,7 @@ import { emptyView, persistSoon, readPersisted, type Persisted, type ProjectView
 import { applyAppearance, EMPTY as EMPTY_APPEARANCE, loadAppearance, saveAppearance, type Appearance } from "./lib/appearance";
 import { ThemePicker } from "./components/ThemePicker";
 import { useMcp } from "./hooks/useMcp";
+import { useStatusLine } from "./hooks/useStatusLine";
 import { SettingsModal } from "./components/SettingsModal";
 import { t, useLang } from "./lib/i18n";
 import { useGitStatus } from "./hooks/useGitStatus";
@@ -100,6 +101,25 @@ export function App() {
   const git = useGitStatus(root);
   const lsp = useLsp(root);
   const terms = useTerminals(shells);
+  const statusLine = useStatusLine(root, project?.name ?? null, view.activeFile);
+
+  /** AI 经 MCP 给终端标签标的状态:按项目汇总(画在项目名后面)、全局计数(状态栏)、第一个有结果的标签(状态栏点了跳过去) */
+  const termMarks = useMemo(() => {
+    const rank = { running: 1, done: 2, error: 3 } as const;
+    const byProject: Record<string, "running" | "done" | "error"> = {};
+    const counts = { running: 0, done: 0, error: 0 };
+    let firstResult: { pid: string; id: number } | null = null;
+    for (const [pid, pt] of Object.entries(terms.terms)) {
+      for (const tab of pt.tabs) {
+        const s = tab.status?.state;
+        if (!s) continue;
+        counts[s]++;
+        if (!byProject[pid] || rank[s] > rank[byProject[pid]]) byProject[pid] = s;
+        if (s !== "running" && !firstResult) firstResult = { pid, id: tab.id };
+      }
+    }
+    return { byProject, counts, firstResult };
+  }, [terms.terms]);
 
   const update = useCallback((fn: (s: Persisted) => Persisted) => setSt((s) => (s ? fn(s) : s)), []);
 
@@ -262,6 +282,7 @@ export function App() {
     terms: terms.terms,
     openTerminal: (pid, label) => terms.open(pid, undefined, undefined, label),
     closeTerminal: terms.close,
+    setTerminalStatus: (pid, id, status) => terms.update(pid, id, { status }),
   });
 
   const closeFile = useCallback(
@@ -473,6 +494,7 @@ export function App() {
             onAdd={addProject}
             onRemove={removeProject}
             onMove={moveProject}
+            marks={termMarks.byProject}
           />
           {project && (
             <FileTree
@@ -508,6 +530,8 @@ export function App() {
                 if (!project) return;
                 showTerminal();
                 terms.activate(project.id, id);
+                // 点开看过了:「完成 / 出错」的标记清掉(「进行中」留着)
+                if (termState?.tabs.find((x) => x.id === id)?.status?.state !== "running") terms.update(project.id, id, { status: undefined });
               }}
               onNew={(shell) => {
                 if (!project) return;
@@ -585,6 +609,16 @@ export function App() {
         )}
       </div>
       <StatusBar
+        custom={statusLine}
+        tasks={termMarks.counts}
+        onTasks={() => {
+          // 跳到第一个有结果(完成 / 出错)的终端:切项目、切标签,看过了就把标记清掉
+          const r = termMarks.firstResult;
+          if (!r) return;
+          update((s) => ({ ...s, activeId: r.pid, views: { ...s.views, [r.pid]: { ...(s.views[r.pid] ?? emptyView()), fileShown: false } } }));
+          terms.activate(r.pid, r.id);
+          terms.update(r.pid, r.id, { status: undefined });
+        }}
         path={project?.path ?? null}
         git={git.status}
         file={(modal?.kind === "code" || shownFile) && view.activeFile ? fileInfo : null}

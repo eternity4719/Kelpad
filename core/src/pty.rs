@@ -121,6 +121,8 @@ impl Ptys {
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
         cmd.env("TERM_PROGRAM", "Kelpad");
+        // 这个标签的编号:里面跑的 AI(Claude Code)经 MCP 标记自己这个标签的状态时用
+        cmd.env("KELPAD_TERMINAL_ID", id.to_string());
 
         let mut child = pair
             .slave

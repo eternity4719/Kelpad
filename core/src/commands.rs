@@ -78,6 +78,9 @@ impl Core {
             "load_state" => ok(store::load_state(dir)?),
             "save_state" => ok(store::save_state(dir, &a.s("json")?)?),
 
+            // 自定义状态栏:跑一次设置里的命令,没配返回 null
+            "statusline" => ok(crate::statusline::run(dir, &a.s("root")?, &a.get::<Value>("input")?)),
+
             // MCP:界面做完 AI 要的事回结果;设置里显示接入信息
             "mcp_reply" => ok(self.mcp.reply(a.get("id")?, a.get("ok")?, a.get("result")?)),
             "mcp_info" => ok(json!({

@@ -11,6 +11,7 @@ pub mod preview;
 pub mod proc;
 pub mod pty;
 pub mod settings;
+pub mod statusline;
 pub mod store;
 
 use std::sync::Arc;

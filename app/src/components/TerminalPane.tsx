@@ -13,7 +13,11 @@ export type TermTab = {
   exited?: boolean;
   /** 不在项目根目录开的(目录树右键「在这里开终端」) */
   cwd?: string;
+  /** AI 经 MCP 标的状态:进行中 / 完成 / 出错 + 一句话;完成、出错在用户点开这个标签后清掉 */
+  status?: TermStatus;
 };
+
+export type TermStatus = { state: "running" | "done" | "error"; message?: string };
 
 /**
  * 程序设的终端标题:Claude Code 这类会设成有意义的名字,照用;
@@ -73,11 +77,12 @@ export function TerminalPane(props: Props) {
           <div
             key={tab.id}
             className={`tab${termShown && (tab.id === activeId || tab.id === splitId) ? " active" : ""}${termShown && splitId !== null && tab.id === focusedId ? " focused" : ""}${tab.exited ? " exited" : ""}`}
-            title={tabTitle(tab)}
+            title={tab.status?.message ? `${tabTitle(tab)}\n${tab.status.message}` : tabTitle(tab)}
             onClick={() => onActivate(tab.id)}
             onAuxClick={(e) => e.button === 1 && onClose(tab.id)}
           >
             <SquareTerminal size={13} className="tab-icon" />
+            {tab.status && <span className={`status-dot ${tab.status.state}`} />}
             <span className="tab-name">{tabTitle(tab)}</span>
             <button
               className="tab-close"
