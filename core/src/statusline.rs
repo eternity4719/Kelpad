@@ -49,13 +49,18 @@ fn exec(command: &str, root: &str, input: &Value) -> Result<String, String> {
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(input.to_string().as_bytes());
     }
-    // 输出放另一个线程读:不读的话输出多了管道满,程序卡住永远不退出
-    let mut stdout = child.stdout.take().ok_or("no stdout")?;
-    let reader = std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        let _ = stdout.read_to_end(&mut buf);
-        buf
-    });
+    // 标准输出、标准错误都放别的线程读:不读的话写多了管道满,程序卡住,永远跑不完
+    let drain = |pipe: Option<Box<dyn Read + Send>>| {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(mut p) = pipe {
+                let _ = p.read_to_end(&mut buf);
+            }
+            buf
+        })
+    };
+    let out_reader = drain(child.stdout.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
+    let err_reader = drain(child.stderr.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
     let start = Instant::now();
     let status = loop {
         if let Some(s) = child.try_wait().map_err(|e| e.to_string())? {
@@ -63,20 +68,19 @@ fn exec(command: &str, root: &str, input: &Value) -> Result<String, String> {
         }
         if start.elapsed() > TIMEOUT {
             proc::kill_tree(child.id());
+            // 收尸:不 wait 的话 Linux 上每超时一次留一个僵尸进程
+            let _ = child.wait();
             return Err(crate::tr!("超过 5 秒没跑完", "Took longer than 5 seconds"));
         }
         std::thread::sleep(Duration::from_millis(30));
     };
-    let out = reader.join().unwrap_or_default();
+    let out = out_reader.join().unwrap_or_default();
     let text = String::from_utf8_lossy(&out);
     let first = text.lines().find(|l| !l.trim().is_empty()).unwrap_or_default().trim_end().to_owned();
     if !status.success() && first.is_empty() {
-        let mut err = String::new();
-        if let Some(mut e) = child.stderr.take() {
-            let _ = e.read_to_string(&mut err);
-        }
+        let err = err_reader.join().unwrap_or_default();
+        let err = String::from_utf8_lossy(&err).lines().next().unwrap_or_default().to_owned();
         let code = status.code().unwrap_or(-1);
-        let err = err.lines().next().unwrap_or_default().to_owned();
         return Err(crate::tr!("退出代码 {code}:{err}", "Exit code {code}: {err}"));
     }
     Ok(first)

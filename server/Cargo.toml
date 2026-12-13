@@ -17,6 +17,5 @@ parking_lot = "0.12"
 # 界面(app/dist)编进程序里,一个文件就能跑
 rust-embed = "8"
 mime_guess = "2"
-rand = "0.9"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

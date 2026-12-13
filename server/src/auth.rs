@@ -1,9 +1,10 @@
 //! 网页登录:密码对了发一个随机会话令牌放进 Cookie(HttpOnly,浏览器脚本读不到),之后每个请求都核对它。
-//! 令牌只记在内存里,程序重启要重新登录。密码输错每次停 1 秒,挡住暴力猜。
+//! 令牌只记在内存里,程序重启要重新登录。所有登录排队一个一个核对,输错停 1 秒再放下一个:
+//! 同时发一千个请求也只能每秒试一个密码(各等各的 1 秒的话,并发就绕过去了)。
 
 use axum::http::{HeaderMap, header};
+use kelpad_core::secret;
 use parking_lot::Mutex;
-use rand::Rng;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -15,20 +16,23 @@ pub struct Auth {
     password: String,
     /// 令牌 → 什么时候过期
     sessions: Mutex<HashMap<String, Instant>>,
+    /// 登录排队用的锁:输错时拿着它睡 1 秒
+    attempts: tokio::sync::Mutex<()>,
 }
 
 impl Auth {
     pub fn new(password: String) -> Self {
-        Self { password, sessions: Mutex::new(HashMap::new()) }
+        Self { password, sessions: Mutex::new(HashMap::new()), attempts: tokio::sync::Mutex::new(()) }
     }
 
     /// 密码对了返回要设置的 Cookie
     pub async fn login(&self, password: &str) -> Option<String> {
-        if !same(password.as_bytes(), self.password.as_bytes()) {
+        let _turn = self.attempts.lock().await;
+        if !secret::same(password.as_bytes(), self.password.as_bytes()) {
             tokio::time::sleep(Duration::from_secs(1)).await;
             return None;
         }
-        let token: String = (0..32).map(|_| format!("{:02x}", rand::rng().random::<u8>())).collect();
+        let token = secret::random_hex(32);
         let mut sessions = self.sessions.lock();
         sessions.retain(|_, at| *at > Instant::now());
         sessions.insert(token.clone(), Instant::now() + Duration::from_secs(MAX_AGE_SECS));
@@ -58,11 +62,6 @@ fn token(headers: &HeaderMap) -> Option<String> {
         .filter_map(|v| v.to_str().ok())
         .flat_map(|v| v.split(';'))
         .find_map(|kv| kv.trim().strip_prefix(&format!("{COOKIE}=")).map(str::to_owned))
-}
-
-/// 比较密码不提前退出(按位或),不让人从响应时间猜出前几位对没对
-fn same(a: &[u8], b: &[u8]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
 /// WebSocket 只认本站页面发起的(Origin 的主机和 Host 一致),别的网站借着登录 Cookie 连不进来

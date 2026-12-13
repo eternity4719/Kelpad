@@ -14,9 +14,12 @@ use std::thread;
 use std::time::Duration;
 
 struct Session {
-    writer: Box<dyn Write + Send>,
+    /// 要写进终端的字:交给这个终端自己的写线程。程序不读输入时写会卡住,不能在调用方(界面线程、WebSocket 循环)里写
+    input: std::sync::mpsc::Sender<Vec<u8>>,
     master: Box<dyn MasterPty + Send>,
     killer: Box<dyn ChildKiller + Send + Sync>,
+    /// 终端进程号(Linux 上关终端时兜底整组结束)
+    pid: Option<u32>,
 }
 
 #[derive(Default, Clone)]
@@ -133,7 +136,18 @@ impl Ptys {
         let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
         let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
         let killer = child.clone_killer();
-        self.0.lock().insert(id, Session { writer, master: pair.master, killer });
+        let pid = child.process_id();
+        let (input, queue) = std::sync::mpsc::channel::<Vec<u8>>();
+        thread::spawn(move || {
+            let mut writer = writer;
+            // 会话被移除(关标签、进程退出)时发送端跟着丢掉,这里收到 Err 就结束
+            while let Ok(bytes) = queue.recv() {
+                if writer.write_all(&bytes).and_then(|()| writer.flush()).is_err() {
+                    break;
+                }
+            }
+        });
+        self.0.lock().insert(id, Session { input, master: pair.master, killer, pid });
 
         let on_event = Arc::new(on_event);
         let data_out = on_event.clone();
@@ -162,13 +176,13 @@ impl Ptys {
         Ok(())
     }
 
+    /// 排进这个终端的写线程,不等写完(按顺序写)
     pub fn write(&self, id: u32, data: &str) -> Result<(), String> {
-        let mut map = self.0.lock();
-        let Some(session) = map.get_mut(&id) else {
+        let map = self.0.lock();
+        let Some(session) = map.get(&id) else {
             return Ok(());
         };
-        session.writer.write_all(data.as_bytes()).map_err(|e| e.to_string())?;
-        session.writer.flush().map_err(|e| e.to_string())
+        session.input.send(data.as_bytes().to_vec()).map_err(|e| e.to_string())
     }
 
     pub fn resize(&self, id: u32, cols: u16, rows: u16) -> Result<(), String> {
@@ -185,16 +199,31 @@ impl Ptys {
     /// 全部结束(网页断开时)
     pub fn kill_all(&self) {
         let sessions: Vec<Session> = self.0.lock().drain().map(|(_, s)| s).collect();
-        for mut s in sessions {
-            let _ = s.killer.kill();
+        for s in sessions {
+            end(s);
         }
     }
 
     /// 关标签页:结束整个终端进程。退出事件照常由等待线程发
     pub fn kill(&self, id: u32) {
-        let Some(mut session) = self.0.lock().remove(&id) else {
+        let Some(session) = self.0.lock().remove(&id) else {
             return;
         };
-        let _ = session.killer.kill();
+        end(session);
     }
+}
+
+/// 结束一个终端。Linux 上 kill 是给 shell 发 SIGHUP,交互式 shell 会转给它的后台任务(`npm run dev &`)一起退;
+/// 2 秒后整组还在的(忽略 SIGHUP 的)强制结束,不留孤儿进程占着终端
+fn end(mut session: Session) {
+    let _ = session.killer.kill();
+    #[cfg(unix)]
+    if let Some(pid) = session.pid {
+        thread::spawn(move || {
+            thread::sleep(Duration::from_secs(2));
+            crate::proc::kill_tree(pid);
+        });
+    }
+    #[cfg(windows)]
+    let _ = session.pid;
 }

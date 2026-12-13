@@ -4,7 +4,6 @@
 //! 网址里带一串随机口令,别的网页、别的程序猜不到,读不了项目里的文件。
 
 use parking_lot::Mutex;
-use rand::Rng;
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
@@ -20,7 +19,7 @@ impl Previews {
         if let Some((token, _)) = map.iter().find(|(_, r)| **r == root) {
             return token.clone();
         }
-        let token: String = (0..16).map(|_| format!("{:02x}", rand::rng().random::<u8>())).collect();
+        let token = crate::secret::random_hex(16);
         map.insert(token.clone(), root);
         token
     }
@@ -64,9 +63,11 @@ impl Previews {
         let decoded = percent_decode(url_path);
         let mut path = root.to_path_buf();
         for part in decoded.split('/') {
-            match Path::new(part).components().next() {
-                None | Some(Component::CurDir) => {}
-                Some(Component::Normal(p)) => path.push(p),
+            // 一段里只许有一个普通的名字:`%5C` 解出来的反斜杠在 Windows 上也是分隔符,`x\..\..` 会拆成好几段混进 ..
+            let mut comps = Path::new(part).components();
+            match (comps.next(), comps.next()) {
+                (None, _) | (Some(Component::CurDir), None) => {}
+                (Some(Component::Normal(p)), None) => path.push(p),
                 _ => return None,
             }
         }
@@ -105,80 +106,43 @@ impl Reply {
 
 /// 起一个只给预览用的小服务,返回端口。它和 Kelpad 自己不同源(端口不同),
 /// 预览的页面能正常当网站跑(iframe 给 allow-same-origin,浏览器才带完整 Referer、以 / 开头的路径才认得出来),
-/// 又碰不到 Kelpad 的接口。每个连接一个线程、处理完就关;只认 GET/HEAD,网址形如 `/<口令>/<路径>`。
+/// 又碰不到 Kelpad 的接口。只认 GET/HEAD,网址形如 `/<口令>/<路径>`;连接处理、超时、大小上限在 http.rs。
 /// - 桌面版 `port = None`:只听 127.0.0.1、随便挑个空端口,还核对 Host(防 DNS 重绑定:别的网站把自己的域名解析到 127.0.0.1 来读文件)
 /// - 网页版 `port = Some(n)`:听所有网卡的这个端口(Docker 映射出去),浏览器用什么地址访问都行,口令就是凭据
 pub fn serve(previews: Previews, port: Option<u16>) -> std::io::Result<u16> {
-    use std::io::{BufRead, BufReader, Write};
     let listener = match port {
         None => std::net::TcpListener::bind("127.0.0.1:0")?,
         Some(p) => std::net::TcpListener::bind(("0.0.0.0", p))?,
     };
     let port_num = listener.local_addr()?.port();
     let local_host = port.is_none().then(|| format!("127.0.0.1:{port_num}"));
-    std::thread::spawn(move || {
-        for stream in listener.incoming().filter_map(Result::ok) {
-            let previews = previews.clone();
-            let local_host = local_host.clone();
-            std::thread::spawn(move || {
-                let mut reader = BufReader::new(&stream);
-                let mut line = String::new();
-                if reader.read_line(&mut line).is_err() {
-                    return;
-                }
-                // 请求头只要 Host 和 Referer
-                let (mut host, mut referer) = (String::new(), String::new());
-                let mut h = String::new();
-                while reader.read_line(&mut h).is_ok_and(|n| n > 2) {
-                    if let Some((k, v)) = h.split_once(':') {
-                        let v = v.trim().to_owned();
-                        if k.eq_ignore_ascii_case("host") {
-                            host = v;
-                        } else if k.eq_ignore_ascii_case("referer") {
-                            referer = v;
-                        }
-                    }
-                    h.clear();
-                }
-                let mut parts = line.split_whitespace();
-                let (method, target) = (parts.next().unwrap_or_default(), parts.next().unwrap_or("/"));
-                let (token, rest) = target.trim_start_matches('/').split_once('/').unwrap_or((target.trim_start_matches('/'), ""));
-                let host_ok = local_host.as_ref().is_none_or(|h| *h == host);
-                let reply = if !host_ok || !(method == "GET" || method == "HEAD") {
-                    Reply::not_found()
-                } else if !previews.knows(token)
-                    && let Some(t) = previews.token_from_referer(&referer)
-                {
-                    // 以 / 开头的路径:跳回口令前缀下
-                    Reply { status: 307, location: Some(format!("/{t}{target}")), ..Reply::not_found() }
-                } else {
-                    previews.respond(token, rest)
-                };
-                let reason = match reply.status {
-                    200 => "OK",
-                    301 => "Moved Permanently",
-                    307 => "Temporary Redirect",
-                    _ => "Not Found",
-                };
-                let mut head = format!(
-                    "HTTP/1.1 {} {reason}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n",
-                    reply.status,
-                    reply.content_type,
-                    reply.body.len()
-                );
-                if let Some(loc) = &reply.location {
-                    head.push_str(&format!("Location: {loc}\r\n"));
-                }
-                head.push_str("\r\n");
-                let mut out = &stream;
-                let _ = out.write_all(head.as_bytes());
-                if method != "HEAD" {
-                    let _ = out.write_all(&reply.body);
-                }
-            });
+    crate::http::serve(listener, |_| 0, move |req| {
+        let target = req.target.as_str();
+        let host_ok = local_host.as_deref().is_none_or(|h| req.header("host") == Some(h));
+        if !host_ok || !(req.method == "GET" || req.method == "HEAD") {
+            return to_response(Reply::not_found());
         }
+        let (token, rest) = target.trim_start_matches('/').split_once('/').unwrap_or((target.trim_start_matches('/'), ""));
+        let reply = if !previews.knows(token)
+            && let Some(t) = previews.token_from_referer(req.header("referer").unwrap_or_default())
+        {
+            // 以 / 开头的路径:跳回口令前缀下
+            Reply { status: 307, location: Some(format!("/{t}{target}")), ..Reply::not_found() }
+        } else {
+            previews.respond(token, rest)
+        };
+        to_response(reply)
     });
     Ok(port_num)
+}
+
+fn to_response(reply: Reply) -> crate::http::Response {
+    let mut res = crate::http::Response::new(reply.status, &reply.content_type, reply.body);
+    res.headers.push(("Cache-Control".into(), "no-store".into()));
+    if let Some(loc) = reply.location {
+        res.headers.push(("Location".into(), loc));
+    }
+    res
 }
 
 /// 项目里的文件 → 网址里口令后面那段(正斜杠、中文和空格做 %xx 编码)

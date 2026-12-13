@@ -6,9 +6,9 @@
 //! 实际动作都在界面里(项目列表、终端标签、xterm 画出来的屏幕都在那边),这里只把工具调用转成 `mcp-request` 事件发给界面,
 //! 等界面调 `mcp_reply` 回结果。桌面版单独听本机一个端口;网页版挂在自己的 `/mcp` 下。都要带口令(`Authorization: Bearer`)。
 
-use crate::Emit;
+use crate::http::Response;
+use crate::{Emit, secret};
 use parking_lot::Mutex;
-use rand::Rng;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::Path;
@@ -46,7 +46,7 @@ impl Mcp {
     pub fn new(emit: Emit, config_dir: &Path) -> Self {
         let path = config_dir.join("mcp-token");
         let token = std::fs::read_to_string(&path).ok().map(|s| s.trim().to_owned()).filter(|s| s.len() >= 32).unwrap_or_else(|| {
-            let t: String = (0..24).map(|_| format!("{:02x}", rand::rng().random::<u8>())).collect();
+            let t = secret::random_hex(24);
             let _ = std::fs::create_dir_all(config_dir);
             let _ = std::fs::write(&path, &t);
             t
@@ -124,7 +124,7 @@ impl Mcp {
     /// 一次 HTTP 请求(桌面版的小服务和网页版的 axum 路由共用):返回状态码和要回的 JSON(None = 202 没有内容)
     pub fn handle_http(&self, authorization: Option<&str>, body: &[u8]) -> (u16, Option<String>) {
         let expected = format!("Bearer {}", self.0.token);
-        if authorization.is_none_or(|a| !same(a.trim().as_bytes(), expected.as_bytes())) {
+        if authorization.is_none_or(|a| !secret::same(a.trim().as_bytes(), expected.as_bytes())) {
             return (401, Some(json!({ "error": "bad or missing token" }).to_string()));
         }
         let Ok(msg) = serde_json::from_slice::<Value>(body) else {
@@ -137,9 +137,9 @@ impl Mcp {
         }
     }
 
-    /// 桌面版:在 127.0.0.1 的这个端口上听(只认本机,核对 Host 防 DNS 重绑定)。起不来记下原因给设置里显示
+    /// 桌面版:在 127.0.0.1 的这个端口上听(只认本机,核对 Host 防 DNS 重绑定)。起不来记下原因给设置里显示。
+    /// 连接处理、超时、大小上限在 http.rs;口令不对的请求体不读
     pub fn serve_local(&self, port: u16) {
-        use std::io::{BufRead, BufReader, Read, Write};
         let listener = match std::net::TcpListener::bind(("127.0.0.1", port)) {
             Ok(l) => l,
             Err(e) => {
@@ -148,74 +148,36 @@ impl Mcp {
             }
         };
         *self.0.listening.lock() = Some(Ok(port));
+        let expected = format!("Bearer {}", self.0.token);
         let mcp = self.clone();
-        std::thread::spawn(move || {
-            for stream in listener.incoming().filter_map(Result::ok) {
-                let mcp = mcp.clone();
-                std::thread::spawn(move || {
-                    let mut reader = BufReader::new(&stream);
-                    let mut line = String::new();
-                    if reader.read_line(&mut line).is_err() {
-                        return;
-                    }
-                    let (mut len, mut auth, mut host) = (0usize, None::<String>, String::new());
-                    let mut h = String::new();
-                    while reader.read_line(&mut h).is_ok_and(|n| n > 2) {
-                        if let Some((k, v)) = h.split_once(':') {
-                            let v = v.trim().to_owned();
-                            match k.to_ascii_lowercase().as_str() {
-                                "content-length" => len = v.parse().unwrap_or(0),
-                                "authorization" => auth = Some(v),
-                                "host" => host = v,
-                                _ => {}
-                            }
-                        }
-                        h.clear();
-                    }
-                    let mut parts = line.split_whitespace();
-                    let (method, target) = (parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
-                    let host_ok = host == format!("127.0.0.1:{port}") || host == format!("localhost:{port}");
-                    let (status, body) = if !host_ok || target.split('?').next() != Some("/mcp") {
-                        (404, None)
-                    } else if method != "POST" {
-                        // 不推流(GET 开 SSE 的那条路不支持),规范里这样回就行
-                        (405, None)
-                    } else {
-                        let mut buf = vec![0; len.min(16 * 1024 * 1024)];
-                        if reader.read_exact(&mut buf).is_err() {
-                            return;
-                        }
-                        mcp.handle_http(auth.as_deref(), &buf)
-                    };
-                    let reason = match status {
-                        200 => "OK",
-                        202 => "Accepted",
-                        400 => "Bad Request",
-                        401 => "Unauthorized",
-                        405 => "Method Not Allowed",
-                        _ => "Not Found",
-                    };
-                    let body = body.unwrap_or_default();
-                    let head = format!(
-                        "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                        body.len()
-                    );
-                    let mut out = &stream;
-                    let _ = out.write_all(head.as_bytes());
-                    let _ = out.write_all(body.as_bytes());
-                });
-            }
-        });
+        crate::http::serve(
+            listener,
+            move |req| {
+                let authed = req.header("authorization").is_some_and(|a| secret::same(a.as_bytes(), expected.as_bytes()));
+                if authed { MAX_BODY } else { 0 }
+            },
+            move |req| {
+                let host_ok = req.header("host").is_some_and(|h| h == format!("127.0.0.1:{port}") || h == format!("localhost:{port}"));
+                if !host_ok || req.target.split('?').next() != Some("/mcp") {
+                    return Response::empty(404);
+                }
+                // 不推流(GET 开 SSE 的那条路不支持),规范里这样回就行
+                if req.method != "POST" {
+                    return Response::empty(405);
+                }
+                let (status, body) = mcp.handle_http(req.header("authorization"), &req.body);
+                Response::new(status, "application/json", body.unwrap_or_default().into_bytes())
+            },
+        );
     }
 }
+
+/// 一次 JSON-RPC 请求体的上限
+const MAX_BODY: usize = 16 * 1024 * 1024;
 
 /// 工具结果给 AI 看:字符串原样,别的转成 JSON 文本
 fn as_text(v: &Value) -> String {
     v.as_str().map_or_else(|| serde_json::to_string_pretty(v).unwrap_or_default(), str::to_owned)
-}
-
-fn same(a: &[u8], b: &[u8]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
 fn tools() -> Value {

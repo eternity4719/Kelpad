@@ -32,11 +32,10 @@ pub fn startup_folder() -> Option<String> {
 /// 在资源管理器里打开所在文件夹并选中它
 #[tauri::command]
 pub fn reveal_in_explorer(path: String) -> Result<(), String> {
-    const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
     // /select, 后面的路径要和它连成一个参数、整体带引号,Command::arg 的转义方式 explorer 不认,只能 raw_arg
     Command::new("explorer.exe")
         .raw_arg(format!("/select,\"{path}\""))
-        .creation_flags(CREATE_BREAKAWAY_FROM_JOB)
+        .creation_flags(proc::CREATE_BREAKAWAY_FROM_JOB)
         .spawn()
         .map(drop)
         .map_err(|e| e.to_string())

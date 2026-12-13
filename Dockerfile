@@ -19,7 +19,7 @@ LABEL org.opencontainers.image.description="Kelpad 网页版:多标签终端 + �
 LABEL org.opencontainers.image.licenses="GPL-3.0-or-later"
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git ca-certificates openssh-client curl less procps \
+ && apt-get install -y --no-install-recommends git ca-certificates openssh-client curl less procps tini \
  && rm -rf /var/lib/apt/lists/* \
  # 挂进来的项目文件属主和容器里的用户对不上,git 会拒绝操作(dubious ownership)
  && git config --system safe.directory '*'
@@ -32,4 +32,5 @@ VOLUME ["/data"]
 WORKDIR /workspace
 EXPOSE 8080 8081
 STOPSIGNAL SIGTERM
-ENTRYPOINT ["kelpad-server"]
+# tini 当 1 号进程:终端里跑过的程序留下的孤儿进程有人回收,不会越积越多变成僵尸
+ENTRYPOINT ["tini", "--", "kelpad-server"]

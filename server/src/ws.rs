@@ -1,4 +1,4 @@
-//! 每个网页开一条 WebSocket:往回推语言服务的事件和终端输出,收终端的开、写、改大小、关。
+//! 每个网页开一条 WebSocket:往回推后端事件(MCP 调用)和终端输出,收终端的开、写、改大小、关。
 //! 终端归这条连接:网页关了(刷新、关标签页)就把它开的终端全部结束,不留没人管的 shell。
 //!
 //! 网页 → 服务器:`{"op":"spawn","id","shell","cwd","cols","rows"}` / `{"op":"write","id","data"}` /
@@ -25,7 +25,8 @@ enum Op {
 
 pub async fn serve(app: Arc<App>, socket: WebSocket) {
     let (mut sink, mut stream) = socket.split();
-    let (tx, mut rx) = mpsc::unbounded_channel::<String>();
+    // 有界:网页收得慢时,读终端输出的线程在 blocking_send 上等着,输出自然慢下来,不在服务端无限堆积
+    let (tx, mut rx) = mpsc::channel::<String>(256);
     let mut events = app.events.subscribe();
 
     let writer = tokio::spawn(async move {
@@ -66,11 +67,12 @@ pub async fn serve(app: Arc<App>, socket: WebSocket) {
     writer.abort();
 }
 
-fn handle(ptys: &Ptys, tx: &mpsc::UnboundedSender<String>, op: Op) {
+fn handle(ptys: &Ptys, tx: &mpsc::Sender<String>, op: Op) {
     let result = match op {
         Op::Spawn { id, shell, cwd, cols, rows } => {
             let out = tx.clone();
-            let on_event = Box::new(move |event| out.send(json!({ "type": "pty", "id": id, "event": event }).to_string()).is_ok());
+            // 读输出、等退出的是普通线程,可以 blocking_send
+            let on_event = Box::new(move |event| out.blocking_send(json!({ "type": "pty", "id": id, "event": event }).to_string()).is_ok());
             ptys.spawn(id, &shell, &cwd, cols, rows, on_event).map_err(|e| (id, e))
         }
         Op::Write { id, data } => ptys.write(id, &data).map_err(|e| (id, e)),
@@ -81,6 +83,7 @@ fn handle(ptys: &Ptys, tx: &mpsc::UnboundedSender<String>, op: Op) {
         }
     };
     if let Err((id, message)) = result {
-        let _ = tx.send(json!({ "type": "error", "id": id, "message": message }).to_string());
+        // 这里在异步任务里,不能阻塞;队列满了这条报错就丢了
+        let _ = tx.try_send(json!({ "type": "error", "id": id, "message": message }).to_string());
     }
 }
