@@ -10,7 +10,8 @@ export type GraphRow = {
   width: number;
 };
 
-export const LANE_COLORS = ["#34d399", "#60a5fa", "#f472b6", "#fbbf24", "#a78bfa", "#f87171", "#22d3ee", "#fb923c"];
+/** 分支线各道的颜色,跟着主题走(lib/themes.ts 写的 --lane-0 … --lane-7;主线是主题色) */
+export const LANE_COLORS = Array.from({ length: 8 }, (_, i) => `var(--lane-${i})`);
 
 export function buildGraph(commits: Commit[]): { rows: GraphRow[]; maxLanes: number } {
   let lanes: (string | null)[] = [];

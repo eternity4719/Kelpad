@@ -270,6 +270,8 @@ function cssVars(t: Theme): Record<string, string> {
     "--syn-op": s.op,
     "--syn-constant": s.constant,
     "--syn-meta": s.meta,
+    // 提交历史的分支线:主线用主题色,其余按色板轮
+    ...Object.fromEntries([p.accent, p.blue, p.magenta, p.yellow, p.cyan, p.orange, p.red, p.green].map((c, i) => [`--lane-${i}`, c])),
     "--editor-cursor": p.accent,
     "--editor-selection": p.selection,
     "--editor-active-line": p.dark ? mix(p.fg, 4) : mix(p.fg, 5),

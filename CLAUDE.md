@@ -113,7 +113,8 @@ Docker 镜像 `Dockerfile`(node:22-bookworm-slim 底子,带 git/ssh;程序在 Ac
   (上下键预览、回车定、Esc 还原),Ctrl+K Ctrl+T 打开(Ctrl+K 不拦,照常发给终端)。存在 settings.json 的 `appearance.theme`,
   本地 localStorage 再记一份,启动时先按它上色免得浅色主题闪深色。
   **样式和组件里一律用变量,不许再写死色值**(有浅色主题,写死的深色在浅色下看不见);半透明写 `color-mix(in srgb, var(--x) 15%, transparent)`。
-  `lib/editorTheme.ts` 也是读变量,切主题不重建编辑器。例外:项目头像和分支线的彩色(`ProjectList` / `graph.ts`)深浅都看得清,固定不变。
+  `lib/editorTheme.ts` 也是读变量,切主题不重建编辑器。例外:项目头像的彩色(`ProjectList`)深浅都看得清,固定不变。提交历史的分支线跟主题走(`--lane-0`…`--lane-7`,主线是主题色);
+  SVG 里用变量要写在 `style` 里,`stroke=` / `fill=` 属性不认 `var()`。
 - `lib/graph.ts`:提交历史分支线的车道算法。`lib/phrases.ts`:CodeMirror 自带文字的中文。
 - `lib/languages.ts`:扩展名 → 高亮;没有 Lezer 语法的用 `@codemirror/legacy-modes`。
 

@@ -15,16 +15,17 @@ function GraphCell({ row, width }: { row: GraphRow; width: number }) {
   return (
     <svg className="graph-cell" width={width} height={ROW}>
       {row.top.map((s, i) => (
-        <path key={`t${i}`} d={`M${x(s.from)} 0 C${x(s.from)} ${mid / 2} ${x(s.to)} ${mid / 2} ${x(s.to)} ${mid}`} stroke={color(s.from)} />
+        <path key={`t${i}`} d={`M${x(s.from)} 0 C${x(s.from)} ${mid / 2} ${x(s.to)} ${mid / 2} ${x(s.to)} ${mid}`} style={{ stroke: color(s.from) }} />
       ))}
       {row.bottom.map((s, i) => (
         <path
           key={`b${i}`}
           d={`M${x(s.from)} ${mid} C${x(s.from)} ${mid + mid / 2} ${x(s.to)} ${mid + mid / 2} ${x(s.to)} ${ROW}`}
-          stroke={color(s.to)}
+          style={{ stroke: color(s.to) }}
         />
       ))}
-      <circle cx={x(row.lane)} cy={mid} r={4} fill={color(row.lane)} />
+      {/* 颜色是 CSS 变量(跟主题走),写在 style 里;SVG 的 stroke/fill 属性不认 var() */}
+      <circle cx={x(row.lane)} cy={mid} r={4} style={{ fill: color(row.lane) }} />
     </svg>
   );
 }
