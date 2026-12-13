@@ -184,23 +184,24 @@ jobs:
     steps:
       # 只为了拿发布说明
       - uses: actions/checkout@v4
-      # 只下载要挂到 Release 上的;别的产物(比如镜像构建记录 .dockerbuild)下载会失败
+      # 只下载要挂到 Release 上的;别的产物(比如镜像构建记录 .dockerbuild)下载会失败。
+      # 放进 release-files,别叫 assets:仓库里本来就有 assets/branding,混进去上传时会报「is a directory」
       - uses: actions/download-artifact@v4
         with:
           pattern: "{windows,server-*}"
-          path: assets
+          path: release-files
           merge-multiple: true
       # 挂到 Release 上的文件名带版本号(Kelpad-v0.1.0-windows-x64.exe),下载下来分得清新旧
       - name: 文件名加版本号、算校验值
         env:
           TAG: v${{ needs.version.outputs.version }}
         run: |
-          for f in assets/Kelpad-*; do
-            mv "$f" "assets/Kelpad-$TAG-${f#assets/Kelpad-}"
+          for f in release-files/Kelpad-*; do
+            mv "$f" "release-files/Kelpad-$TAG-${f#release-files/Kelpad-}"
           done
-          (cd assets && sha256sum Kelpad-* > SHA256SUMS.txt)
-          ls assets
-          cat assets/SHA256SUMS.txt
+          (cd release-files && sha256sum Kelpad-* > SHA256SUMS.txt)
+          ls release-files
+          cat release-files/SHA256SUMS.txt
       - name: 建标签、发布
         env:
           GH_TOKEN: ${{ github.token }}
@@ -211,9 +212,9 @@ jobs:
           case "$TAG" in *-*) pre=(--prerelease) ;; *) pre=() ;; esac
           # 网页上手动建过同名草稿:附件传上去、说明换掉、转正式
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" assets/* --clobber
+            gh release upload "$TAG" release-files/* --clobber
             gh release edit "$TAG" --draft=false --target "$GITHUB_SHA" --title "Kelpad $TAG" "${pre[@]}" $([ -f "$notes" ] && echo --notes-file "$notes")
           else
-            gh release create "$TAG" assets/* --target "$GITHUB_SHA" --title "Kelpad $TAG" "${body[@]}" "${pre[@]}"
+            gh release create "$TAG" release-files/* --target "$GITHUB_SHA" --title "Kelpad $TAG" "${body[@]}" "${pre[@]}"
           fi
           gh release view "$TAG" --json url,assets --jq '.url + " " + ([.assets[].name] | join(", "))'
