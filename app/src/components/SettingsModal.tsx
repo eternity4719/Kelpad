@@ -108,6 +108,23 @@ export function SettingsModal({ initial, onChange, onError, onPickTheme, onClose
         </div>
         <div className="setting-line">
           <div className="setting-label">
+            <b>{t("文件打开方式")}</b>
+            <span className="dim small">{t("弹窗:看完 Esc 回到终端;同一排标签:文件和终端排在一起,点哪个看哪个")}</span>
+          </div>
+          <span className="seg lang-seg">
+            {(["popup", "tabs"] as const).map((mode) => (
+              <button
+                key={mode}
+                className={(a.codeLayout ?? "popup") === mode ? "on" : ""}
+                onClick={() => update({ ...a, codeLayout: mode === "popup" ? null : mode })}
+              >
+                {mode === "popup" ? t("弹窗") : t("和终端同一排标签")}
+              </button>
+            ))}
+          </span>
+        </div>
+        <div className="setting-line">
+          <div className="setting-label">
             <b>{t("语言")}</b>
             <span className="dim small">{t("界面文字用哪种语言")}</span>
           </div>

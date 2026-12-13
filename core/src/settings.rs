@@ -32,6 +32,8 @@ pub struct Appearance {
     pub language: Option<String>,
     /// 配色主题 id(界面 lib/themes.ts 里的),不填用默认
     pub theme: Option<String>,
+    /// 打开文件的方式:popup 弹窗(默认)/ tabs 和终端同一排标签
+    pub code_layout: Option<String>,
     pub ui_font: Option<String>,
     pub ui_size: Option<f64>,
     pub code_font: Option<String>,

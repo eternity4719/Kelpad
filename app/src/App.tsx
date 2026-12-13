@@ -22,7 +22,7 @@ import { useLsp } from "./hooks/useLsp";
 import { slotOf, useTerminals } from "./hooks/useTerminals";
 import { useToasts } from "./hooks/useToasts";
 import type { FileInfo, Jump } from "./components/CodeView";
-import { CodeModal } from "./components/CodeModal";
+import { CodeModal, errorCount } from "./components/CodeModal";
 import { FileTree } from "./components/FileTree";
 import { BranchModal } from "./components/git/BranchModal";
 import { CommitModal } from "./components/git/CommitModal";
@@ -71,6 +71,10 @@ export function App() {
   modalRef.current = modal;
   const [jump, setJump] = useState<{ path: string; jump: Jump } | null>(null);
   const [appearance, setAppearance] = useState<Appearance>(EMPTY_APPEARANCE);
+  /** 打开的文件和终端排在同一排标签里(设置),不弹代码窗 */
+  const tabsMode = appearance.codeLayout === "tabs";
+  const tabsModeRef = useRef(tabsMode);
+  tabsModeRef.current = tabsMode;
   const dragBase = useRef(0);
 
   useEffect(() => {
@@ -89,6 +93,8 @@ export function App() {
   const project = st?.projects.find((p) => p.id === st.activeId) ?? null;
   const root = project?.path ?? null;
   const view: ProjectView = (project && st?.views[project.id]) || emptyView();
+  /** 「和终端同一排标签」时中间显示的文件(null = 显示终端) */
+  const shownFile = tabsMode && view.fileShown && view.activeFile ? view.activeFile : null;
 
   const { toasts, toast, close: closeToast } = useToasts();
   const git = useGitStatus(root);
@@ -220,15 +226,16 @@ export function App() {
 
   // ---------- 文件 ----------
 
-  /** 打开文件 = 加进代码窗的标签并弹出代码窗 */
+  /** 打开文件 = 加进代码窗的标签并弹出代码窗;设置成「和终端同一排标签」时不弹窗,中间换成显示这个文件 */
   const openFile = useCallback(
     (path: string) => {
       updateView((v) => ({
         ...v,
         openFiles: v.openFiles.includes(path) ? v.openFiles : [...v.openFiles, path],
         activeFile: path,
+        fileShown: true,
       }));
-      setModal({ kind: "code" });
+      if (!tabsModeRef.current) setModal({ kind: "code" });
     },
     [updateView],
   );
@@ -268,10 +275,13 @@ export function App() {
     [updateView],
   );
 
-  // 代码窗里最后一个文件关掉了,代码窗也收起来
+  // 代码窗里最后一个文件关掉了,代码窗也收起来;设置改成「和终端同一排标签」时弹着的代码窗也收起来(文件进了标签)
   useEffect(() => {
-    if (modal?.kind === "code" && view.openFiles.length === 0) setModal(null);
-  }, [modal?.kind, view.openFiles.length]);
+    if (modal?.kind === "code" && (view.openFiles.length === 0 || tabsMode)) setModal(null);
+  }, [modal?.kind, view.openFiles.length, tabsMode]);
+
+  /** 「和终端同一排标签」时:点终端标签、开新终端、分屏,中间换回终端 */
+  const showTerminal = useCallback(() => updateView((v) => (v.fileShown ? { ...v, fileShown: false } : v)), [updateView]);
 
   const toggleDir = useCallback(
     (path: string) =>
@@ -362,6 +372,7 @@ export function App() {
       };
       if (e.ctrlKey && e.shiftKey && key === "t" && project) {
         take();
+        showTerminal();
         terms.open(project.id);
         return;
       }
@@ -397,7 +408,7 @@ export function App() {
         return;
       }
       // 代码窗开着时 Ctrl+W 关当前文件;没开时不拦(终端里 Ctrl+W 是删一个词)
-      if (e.ctrlKey && !e.shiftKey && key === "w" && modal?.kind === "code") {
+      if (e.ctrlKey && !e.shiftKey && key === "w" && (modal?.kind === "code" || (shownFile && !modal))) {
         take();
         if (view.activeFile) closeFile(view.activeFile);
         return;
@@ -407,7 +418,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [project, terms.open, closeFile, view.activeFile, update, modal?.kind]);
+  }, [project, terms.open, closeFile, view.activeFile, update, modal?.kind, shownFile, showTerminal]);
 
   useEffect(() => {
     if (!import.meta.env.PROD) return;
@@ -428,6 +439,28 @@ export function App() {
     });
   };
   const toastError = (title: string, detail: string) => toast("error", title, detail);
+
+  /** 代码窗:弹窗模式挂在最外层,「和终端同一排标签」时嵌在终端区域里 */
+  const codeArea = (inline: boolean) =>
+    project && (
+      <CodeModal
+        key={project.id}
+        inline={inline}
+        open={inline ? shownFile !== null : modal?.kind === "code"}
+        root={project.path}
+        openFiles={view.openFiles}
+        activeFile={view.activeFile}
+        diagnostics={lsp.diagnostics}
+        jump={jump}
+        lspEpoch={lsp.epoch}
+        onActivate={(path) => updateView((v) => ({ ...v, activeFile: path }))}
+        onCloseFile={closeFile}
+        onOpenFile={openFile}
+        onOpenAt={openAt}
+        onHide={closeModal}
+        onInfo={setFileInfo}
+      />
+    );
 
   return (
     <div className="app">
@@ -471,10 +504,35 @@ export function App() {
               splitId={termState?.split ?? null}
               focusedId={termState?.focused ?? null}
               shells={shells}
-              onActivate={(id) => project && terms.activate(project.id, id)}
-              onNew={(shell) => project && terms.open(project.id, shell)}
+              onActivate={(id) => {
+                if (!project) return;
+                showTerminal();
+                terms.activate(project.id, id);
+              }}
+              onNew={(shell) => {
+                if (!project) return;
+                showTerminal();
+                terms.open(project.id, shell);
+              }}
               onClose={(id) => project && terms.close(project.id, id)}
-              onToggleSplit={() => project && terms.toggleSplit(project.id)}
+              onToggleSplit={() => {
+                if (!project) return;
+                showTerminal();
+                terms.toggleSplit(project.id);
+              }}
+              files={
+                tabsMode && project
+                  ? view.openFiles.map((path) => ({
+                      path,
+                      name: baseName(path),
+                      title: relativePath(project.path, path),
+                      errors: errorCount(lsp.diagnostics.get(pathKey(path))),
+                    }))
+                  : undefined
+              }
+              shownFile={shownFile}
+              onShowFile={(path) => updateView((v) => ({ ...v, activeFile: path, fileShown: true }))}
+              onCloseFile={closeFile}
             >
               {Object.entries(terms.terms).flatMap(([pid, pt]) => {
                 const owner = st.projects.find((p) => p.id === pid);
@@ -493,6 +551,8 @@ export function App() {
                   />
                 ));
               })}
+              {/* 「和终端同一排标签」:代码嵌在这里盖住终端(终端照常挂着不动) */}
+              {project && tabsMode && codeArea(true)}
             </TerminalPane>
           </div>
         </div>
@@ -527,7 +587,7 @@ export function App() {
       <StatusBar
         path={project?.path ?? null}
         git={git.status}
-        file={modal?.kind === "code" && view.activeFile ? fileInfo : null}
+        file={(modal?.kind === "code" || shownFile) && view.activeFile ? fileInfo : null}
         errors={lsp.counts.errors}
         warnings={lsp.counts.warnings}
         servers={lsp.projectServers}
@@ -540,24 +600,7 @@ export function App() {
       />
 
       {/* 代码窗一直挂着,关掉只是藏起来 */}
-      {project && (
-        <CodeModal
-          key={project.id}
-          open={modal?.kind === "code"}
-          root={project.path}
-          openFiles={view.openFiles}
-          activeFile={view.activeFile}
-          diagnostics={lsp.diagnostics}
-          jump={jump}
-          lspEpoch={lsp.epoch}
-          onActivate={(path) => updateView((v) => ({ ...v, activeFile: path }))}
-          onCloseFile={closeFile}
-          onOpenFile={openFile}
-          onOpenAt={openAt}
-          onHide={closeModal}
-          onInfo={setFileInfo}
-        />
-      )}
+      {project && !tabsMode && codeArea(false)}
       {project && modal?.kind === "diff" && (
         <DiffModal
           root={project.path}

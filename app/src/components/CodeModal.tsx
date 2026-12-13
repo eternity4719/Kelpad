@@ -17,6 +17,8 @@ import { t } from "../lib/i18n";
 
 type Props = {
   open: boolean;
+  /** 嵌在中间区域(设置里「和终端同一排标签」):不弹窗,文件标签由终端那排标签显示,这里只画代码和顶上一条工具栏 */
+  inline?: boolean;
   root: string;
   openFiles: string[];
   activeFile: string | null;
@@ -32,7 +34,7 @@ type Props = {
   onInfo: (info: FileInfo | null) => void;
 };
 
-function errorCount(diags: LspDiagnostic[] | undefined) {
+export function errorCount(diags: LspDiagnostic[] | undefined) {
   return diags?.filter((d) => d.severity === 1).length ?? 0;
 }
 
@@ -112,8 +114,7 @@ export function CodeModal(p: Props) {
     </>
   );
 
-  return (
-    <Modal title={tabs} actions={actions} onClose={p.onHide} hidden={!p.open}>
+  const body = (
       <div className="editor-body">
         {p.openFiles.map((path) =>
           isImage(path) ? (
@@ -136,6 +137,20 @@ export function CodeModal(p: Props) {
           ),
         )}
       </div>
+  );
+
+  if (p.inline) {
+    return (
+      <div className="code-inline" style={{ display: p.open ? "flex" : "none" }}>
+        <div className="code-inline-bar">{actions}</div>
+        {body}
+      </div>
+    );
+  }
+
+  return (
+    <Modal title={tabs} actions={actions} onClose={p.onHide} hidden={!p.open}>
+      {body}
     </Modal>
   );
 }

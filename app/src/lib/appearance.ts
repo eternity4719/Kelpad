@@ -10,6 +10,8 @@ export type Appearance = {
   language: string | null;
   /** 配色主题 id(lib/themes.ts),null 用默认 */
   theme: string | null;
+  /** 打开文件的方式:popup 弹窗(默认,null 同)/ tabs 和终端同一排标签 */
+  codeLayout: "popup" | "tabs" | null;
   uiFont: string | null;
   uiSize: number | null;
   codeFont: string | null;
@@ -25,7 +27,7 @@ export const LIMITS = { ui: [10, 22], code: [9, 32], term: [9, 32] } as const;
 const UI_STACK = `"Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`;
 const CODE_STACK = `"Cascadia Mono", Consolas, "Microsoft YaHei", monospace`;
 
-export const EMPTY: Appearance = { language: null, theme: null, uiFont: null, uiSize: null, codeFont: null, codeSize: null, termFont: null, termSize: null };
+export const EMPTY: Appearance = { language: null, theme: null, codeLayout: null, uiFont: null, uiSize: null, codeFont: null, codeSize: null, termFont: null, termSize: null };
 
 const stack = (font: string | null, fallback: string) => (font?.trim() ? `"${font.trim().replace(/"/g, "")}", ${fallback}` : fallback);
 

@@ -2693,3 +2693,33 @@ kbd {
 .theme-button > svg {
   color: var(--text-dim);
 }
+
+/* ---------- 代码和终端同一排标签(设置):代码嵌在终端区域里,盖住终端 ---------- */
+
+.code-inline {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.code-inline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-side);
+  min-height: 30px;
+}
+
+/* 分屏的竖线别画在代码上面 */
+.terminal-body.split:has(.code-inline[style*="flex"])::after {
+  display: none;
+}
+
+.file-tab .tab-icon {
+  color: var(--info);
+}

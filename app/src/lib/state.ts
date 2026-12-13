@@ -8,6 +8,8 @@ export type ProjectView = {
   openFiles: string[];
   activeFile: string | null;
   expanded: string[];
+  /** 「和终端同一排标签」时:中间现在显示的是文件(activeFile)还是终端 */
+  fileShown?: boolean;
 };
 
 export type Persisted = {

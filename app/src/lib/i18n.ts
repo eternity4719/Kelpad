@@ -159,6 +159,11 @@ const EN: Record<string, string> = {
   "界面文字用哪种语言": "Language of the interface",
   "终端": "Terminal",
   "外观": "Appearance",
+  "文件打开方式": "How files open",
+  "弹窗:看完 Esc 回到终端;同一排标签:文件和终端排在一起,点哪个看哪个":
+    "Popup: press Esc to get back to the terminal. Tabs: files sit next to terminals in one tab row; click whichever you want to see",
+  "弹窗": "Popup",
+  "和终端同一排标签": "Tabs next to terminals",
   "主题": "Theme",
   "界面、代码、终端的配色;也可以按 Ctrl+K 再按 Ctrl+T 打开": "Colors for the interface, code and terminal; also opens with Ctrl+K then Ctrl+T",
   "选择主题…(上下键预览,回车确定,Esc 取消)": "Choose a theme… (arrows to preview, Enter to apply, Esc to cancel)",
