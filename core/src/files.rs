@@ -7,6 +7,9 @@ use std::time::UNIX_EPOCH;
 
 /// 超过这么大的文件不打开:看代码用不着,读进编辑器还会卡
 const MAX_FILE_BYTES: u64 = 4 * 1024 * 1024;
+const MAX_LIST: usize = 100_000;
+const MAX_HITS: usize = 2000;
+const MAX_SEARCH_BYTES: u64 = 2 * 1024 * 1024;
 
 #[derive(Serialize)]
 pub struct Entry {
@@ -16,9 +19,8 @@ pub struct Entry {
 }
 
 /// 列一层目录:文件夹在前,同类按名字排(不分大小写)。只藏 `.git`,别的隐藏文件照常显示。
-#[tauri::command]
-pub fn list_dir(path: String) -> Result<Vec<Entry>, String> {
-    let read = fs::read_dir(&path).map_err(|e| crate::tr!("打不开 {path}:{e}", "Cannot open {path}: {e}"))?;
+pub fn list_dir(path: &str) -> Result<Vec<Entry>, String> {
+    let read = fs::read_dir(path).map_err(|e| crate::tr!("打不开 {path}:{e}", "Cannot open {path}: {e}"))?;
     let mut entries: Vec<Entry> = read
         .filter_map(Result::ok)
         .filter_map(|e| {
@@ -35,6 +37,10 @@ pub fn list_dir(path: String) -> Result<Vec<Entry>, String> {
     Ok(entries)
 }
 
+pub fn is_dir(path: &str) -> bool {
+    Path::new(path).is_dir()
+}
+
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum FileContent {
@@ -43,38 +49,30 @@ pub enum FileContent {
     TooLarge { size: u64 },
 }
 
-/// 整个项目的文件列表(相对路径),给 Ctrl+P 快速打开用;遵守 .gitignore,不进 .git
-#[tauri::command]
-pub async fn list_files(root: String) -> Result<Vec<String>, String> {
-    crate::git::blocking(move || {
-        let base = Path::new(&root);
-        let mut out = Vec::new();
-        for entry in walker(&root).build().filter_map(Result::ok) {
-            if !entry.file_type().is_some_and(|t| t.is_file()) {
-                continue;
-            }
-            let Ok(rel) = entry.path().strip_prefix(base) else {
-                continue;
-            };
-            out.push(rel.to_string_lossy().into_owned());
-            if out.len() >= MAX_LIST {
-                break;
-            }
-        }
-        Ok(out)
-    })
-    .await
-}
-
-const MAX_LIST: usize = 100_000;
-const MAX_HITS: usize = 2000;
-const MAX_SEARCH_BYTES: u64 = 2 * 1024 * 1024;
-
 /// 遵守 .gitignore 的遍历器;隐藏文件照样进(.github、.claude 这类常要搜),只跳过 .git
 fn walker(root: &str) -> ignore::WalkBuilder {
     let mut b = ignore::WalkBuilder::new(root);
     b.hidden(false).git_global(false).require_git(false).filter_entry(|e| e.file_name() != ".git");
     b
+}
+
+/// 整个项目的文件列表(相对路径),给 Ctrl+P 快速打开用;遵守 .gitignore,不进 .git
+pub fn list_files(root: &str) -> Vec<String> {
+    let base = Path::new(root);
+    let mut out = Vec::new();
+    for entry in walker(root).build().filter_map(Result::ok) {
+        if !entry.file_type().is_some_and(|t| t.is_file()) {
+            continue;
+        }
+        let Ok(rel) = entry.path().strip_prefix(base) else {
+            continue;
+        };
+        out.push(rel.to_string_lossy().into_owned());
+        if out.len() >= MAX_LIST {
+            break;
+        }
+    }
+    out
 }
 
 #[derive(Serialize)]
@@ -95,57 +93,52 @@ pub struct SearchResult {
 }
 
 /// 全项目搜索。regex = false 时按字面量找;每个命中给行号、列号(UTF-16,和编辑器一致)和那一行
-#[tauri::command]
-pub async fn search_text(root: String, query: String, regex: bool, case_sensitive: bool) -> Result<SearchResult, String> {
-    crate::git::blocking(move || {
-        let pattern = if regex { query.clone() } else { regex::escape(&query) };
-        let re = regex::RegexBuilder::new(&pattern)
-            .case_insensitive(!case_sensitive)
-            .build()
-            .map_err(|e| crate::tr!("正则写错了:{e}", "Invalid regular expression: {e}"))?;
-        let base = Path::new(&root);
-        let mut hits = Vec::new();
-        for entry in walker(&root).build().filter_map(Result::ok) {
-            if !entry.file_type().is_some_and(|t| t.is_file()) {
-                continue;
-            }
-            if entry.metadata().map(|m| m.len() > MAX_SEARCH_BYTES).unwrap_or(true) {
-                continue;
-            }
-            let Ok(bytes) = fs::read(entry.path()) else {
+pub fn search_text(root: &str, query: &str, regex: bool, case_sensitive: bool) -> Result<SearchResult, String> {
+    let pattern = if regex { query.to_owned() } else { regex::escape(query) };
+    let re = regex::RegexBuilder::new(&pattern)
+        .case_insensitive(!case_sensitive)
+        .build()
+        .map_err(|e| crate::tr!("正则写错了:{e}", "Invalid regular expression: {e}"))?;
+    let base = Path::new(root);
+    let mut hits = Vec::new();
+    for entry in walker(root).build().filter_map(Result::ok) {
+        if !entry.file_type().is_some_and(|t| t.is_file()) {
+            continue;
+        }
+        if entry.metadata().map(|m| m.len() > MAX_SEARCH_BYTES).unwrap_or(true) {
+            continue;
+        }
+        let Ok(bytes) = fs::read(entry.path()) else {
+            continue;
+        };
+        if is_binary(&bytes) {
+            continue;
+        }
+        let (text, _) = decode_text(&bytes);
+        let rel = entry.path().strip_prefix(base).unwrap_or(entry.path()).to_string_lossy().into_owned();
+        for (i, line) in text.lines().enumerate() {
+            let Some(m) = re.find(line) else {
                 continue;
             };
-            if is_binary(&bytes) {
-                continue;
-            }
-            let (text, _) = decode_text(&bytes);
-            let rel = entry.path().strip_prefix(base).unwrap_or(entry.path()).to_string_lossy().into_owned();
-            for (i, line) in text.lines().enumerate() {
-                let Some(m) = re.find(line) else {
-                    continue;
-                };
-                let col = line[..m.start()].encode_utf16().count();
-                let len = m.as_str().encode_utf16().count();
-                let shown: String = line.chars().take(300).collect();
-                hits.push(Hit { path: rel.clone(), line: i + 1, col, len, text: shown });
-                if hits.len() >= MAX_HITS {
-                    return Ok(SearchResult { hits, truncated: true });
-                }
+            let col = line[..m.start()].encode_utf16().count();
+            let len = m.as_str().encode_utf16().count();
+            let shown: String = line.chars().take(300).collect();
+            hits.push(Hit { path: rel.clone(), line: i + 1, col, len, text: shown });
+            if hits.len() >= MAX_HITS {
+                return Ok(SearchResult { hits, truncated: true });
             }
         }
-        Ok(SearchResult { hits, truncated: false })
-    })
-    .await
+    }
+    Ok(SearchResult { hits, truncated: false })
 }
 
-#[tauri::command]
-pub fn read_file(path: String) -> Result<FileContent, String> {
-    let meta = fs::metadata(&path).map_err(|e| crate::tr!("读不了 {path}:{e}", "Cannot read {path}: {e}"))?;
+pub fn read_file(path: &str) -> Result<FileContent, String> {
+    let meta = fs::metadata(path).map_err(|e| crate::tr!("读不了 {path}:{e}", "Cannot read {path}: {e}"))?;
     let size = meta.len();
     if size > MAX_FILE_BYTES {
         return Ok(FileContent::TooLarge { size });
     }
-    let bytes = fs::read(&path).map_err(|e| crate::tr!("读不了 {path}:{e}", "Cannot read {path}: {e}"))?;
+    let bytes = fs::read(path).map_err(|e| crate::tr!("读不了 {path}:{e}", "Cannot read {path}: {e}"))?;
     if is_binary(&bytes) {
         return Ok(FileContent::Binary { size });
     }
@@ -187,7 +180,6 @@ fn mtime_of(meta: &fs::Metadata) -> u64 {
 }
 
 /// 打开的文件被外面(cc、git)改了没有:前端隔一会儿问一次,变了就重读
-#[tauri::command]
-pub fn file_mtime(path: String) -> Option<u64> {
+pub fn file_mtime(path: &str) -> Option<u64> {
     fs::metadata(path).ok().map(|m| mtime_of(&m))
 }

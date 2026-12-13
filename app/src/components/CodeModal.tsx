@@ -1,12 +1,16 @@
 // 看代码的弹窗:点目录树里的文件、Ctrl+P、搜索结果、问题列表都开它。顶上一排标签可以同时开几个文件;
 // Esc 关掉只是藏起来,编辑器留着(文件一直挂在语言服务上,报错计数不清零;再打开时滚动位置还在)。
-// Markdown 文件默认显示渲染后的预览,右上角切源码
+// Markdown、HTML 文件默认显示预览,右上角切源码
 import { useEffect, useState } from "react";
 import { Code2, Eye, X } from "lucide-react";
 import { baseName, relativePath } from "../lib/api";
 import { pathKey, type LspDiagnostic } from "../lib/lsp";
 import { CodeView, type FileInfo, type Jump } from "./CodeView";
 import { isMarkdown } from "./MarkdownView";
+import { isHtml } from "./HtmlView";
+
+/** 有预览的文件:Markdown 渲染、HTML 当网页打开 */
+const hasPreview = (path: string) => isMarkdown(path) || isHtml(path);
 import { ImageView, isImage } from "./ImageView";
 import { Modal } from "./Modal";
 import { t } from "../lib/i18n";
@@ -33,21 +37,21 @@ function errorCount(diags: LspDiagnostic[] | undefined) {
 }
 
 export function CodeModal(p: Props) {
-  /** 切到源码看的 Markdown 文件(没在这里的 Markdown 文件显示预览) */
+  /** 切到源码看的 Markdown / HTML 文件(没在这里的显示预览) */
   const [source, setSource] = useState<Set<string>>(new Set());
 
   // 搜索结果、问题列表要跳到某一行:预览里没有行,先切回源码
   useEffect(() => {
     const path = p.jump?.path;
-    if (!path || !isMarkdown(path)) return;
+    if (!path || !hasPreview(path)) return;
     setSource((s) => new Set(s).add(path));
   }, [p.jump?.jump.nonce]);
 
   if (p.openFiles.length === 0) return null;
 
   const active = p.activeFile;
-  const activeIsMd = !!active && isMarkdown(active);
-  const previewing = (path: string) => isMarkdown(path) && !source.has(path);
+  const activeHasPreview = !!active && hasPreview(active);
+  const previewing = (path: string) => hasPreview(path) && !source.has(path);
 
   const toggle = () => {
     if (!active) return;
@@ -91,7 +95,7 @@ export function CodeModal(p: Props) {
 
   const actions = active && (
     <>
-      {activeIsMd && (
+      {activeHasPreview && (
         <button className="ghost-btn small" onClick={toggle}>
           {previewing(active) ? (
             <>

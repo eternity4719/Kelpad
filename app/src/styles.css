@@ -2451,3 +2451,158 @@ kbd {
 .cm-tooltip-hover .lsp-hover pre:last-child {
   margin-bottom: 0;
 }
+
+/* ---------- 网页版:选文件夹、登录 ---------- */
+
+.primary-btn.small {
+  padding: 5px 12px;
+  font-size: 12px;
+}
+
+.folder-picker {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 10px 12px;
+  gap: 8px;
+}
+
+.folder-picker-bar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.folder-picker-bar input {
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-code);
+  font-size: 12.5px;
+  padding: 7px 10px;
+  outline: none;
+}
+
+.folder-picker-bar input:focus {
+  border-color: var(--accent);
+}
+
+.folder-picker-msg {
+  margin: 4px 2px;
+}
+
+.folder-picker-list {
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+}
+
+.folder-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.folder-picker-item:hover {
+  background: var(--bg-hover);
+}
+
+.folder-picker-item svg {
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.login-page {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+}
+
+.login-box {
+  width: min(340px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-side);
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.login-box input {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  padding: 9px 12px;
+  outline: none;
+}
+
+.login-box input:focus {
+  border-color: var(--accent);
+}
+
+.login-error {
+  color: var(--danger);
+  font-size: 12.5px;
+  margin: 0;
+}
+
+.login-box .primary-btn {
+  justify-content: center;
+}
+
+/* ---------- HTML 预览 ---------- */
+
+.html-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: #fff;
+}
+
+.html-view iframe {
+  flex: 1;
+  border: none;
+  background: #fff;
+}
+
+.html-view-tools {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-side);
+  opacity: 0.85;
+}
+
+.html-view-tools:hover {
+  opacity: 1;
+}
+
+.html-view-msg {
+  padding: 24px;
+}

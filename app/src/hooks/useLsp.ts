@@ -1,7 +1,7 @@
 // 语言服务在界面这边的状态:各文件的报错、各服务的运行状态。数据都由后端事件推过来
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { listen } from "@tauri-apps/api/event";
-import { lspList, lspStop, uriToKey, uriToPath, type LspDiagnostic, type ServerStatus } from "../lib/lsp";
+import { listen, SEP } from "../lib/ipc";
+import { lspList, lspStop, pathKey, uriToKey, uriToPath, type LspDiagnostic, type ServerStatus } from "../lib/lsp";
 
 type DiagEvent = { server: string; pid: number; uri: string; diagnostics: LspDiagnostic[] };
 type Entry = { pid: number; path: string; diags: LspDiagnostic[] };
@@ -14,7 +14,7 @@ export function useLsp(root: string | null) {
 
   useEffect(() => {
     void lspList().then((list) => setServers(new Map(list.map((s) => [s.key, s]))));
-    const unDiag = listen<DiagEvent>("lsp-diagnostics", ({ payload }) => {
+    const unDiag = listen<DiagEvent>("lsp-diagnostics", (payload) => {
       setEntries((prev) => {
         const next = new Map(prev);
         const key = uriToKey(payload.uri);
@@ -23,7 +23,7 @@ export function useLsp(root: string | null) {
         return next;
       });
     });
-    const unStatus = listen<ServerStatus>("lsp-status", ({ payload }) => {
+    const unStatus = listen<ServerStatus>("lsp-status", (payload) => {
       setServers((prev) => {
         const cur = prev.get(payload.key);
         // 重启时旧进程晚到的「已停止」别盖掉新进程的状态
@@ -35,20 +35,20 @@ export function useLsp(root: string | null) {
       setEntries((prev) => new Map([...prev].filter(([, e]) => e.pid !== payload.pid)));
     });
     return () => {
-      void unDiag.then((f) => f());
-      void unStatus.then((f) => f());
+      unDiag();
+      unStatus();
     };
   }, []);
 
   const diagnostics = useMemo(() => new Map([...entries].map(([k, e]) => [k, e.diags])), [entries]);
 
-  const rootKey = root?.replace(/[\\/]+$/, "").toLowerCase() ?? null;
+  const rootKey = root ? pathKey(root) : null;
 
   /** 当前项目的报错按文件列出来,给「问题」弹窗和计数 */
   const projectFiles = useMemo(() => {
     if (!rootKey) return [];
     return [...entries]
-      .filter(([k]) => k.startsWith(rootKey + "\\"))
+      .filter(([k]) => k.startsWith(rootKey + SEP))
       .map(([k, e]) => ({ key: k, path: e.path, diags: e.diags }))
       .sort((a, b) => a.key.localeCompare(b.key));
   }, [entries, rootKey]);
@@ -71,7 +71,7 @@ export function useLsp(root: string | null) {
   );
 
   const projectServers = useMemo(
-    () => [...servers.values()].filter((s) => !rootKey || s.root.replace(/[\\/]+$/, "").toLowerCase() === rootKey),
+    () => [...servers.values()].filter((s) => !rootKey || pathKey(s.root) === rootKey),
     [servers, rootKey],
   );
 

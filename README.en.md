@@ -10,19 +10,21 @@
 
 Tabbed terminals · file tree · code viewer · Git panel · language-server diagnostics. Switch projects and everything switches with them, while every terminal keeps running in the background.<br>
 Made for people who mostly write code in a terminal (with Claude Code, Codex and the like) and only now and then need to look at a file or check what changed:<br>
-more than the bare Windows terminal, much less than a full IDE.
+more than the bare Windows terminal, much less than a full IDE.<br>
+On Windows it's a single portable exe; on a server it runs in Docker and you get the same interface in your browser.
 
 [![Release](https://img.shields.io/github/v/release/eternity4719/Kelpad?style=for-the-badge&color=10b981&label=release)](https://github.com/eternity4719/Kelpad/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/eternity4719/Kelpad/total?style=for-the-badge&color=14b8a6&label=downloads)](https://github.com/eternity4719/Kelpad/releases)
 [![Stars](https://img.shields.io/github/stars/eternity4719/Kelpad?style=for-the-badge&color=22d3ee&label=stars)](https://github.com/eternity4719/Kelpad/stargazers)
 <br>
 ![Windows](https://img.shields.io/badge/Windows_10%20%2F%2011-0078D4?style=flat-square&logo=windows&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-web_version-2496ED?style=flat-square&logo=docker&logoColor=white)
 ![Tauri](https://img.shields.io/badge/Tauri_2-24C8DB?style=flat-square&logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react&logoColor=61DAFB)
 ![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)
 
-[**Download**](https://github.com/eternity4719/Kelpad/releases/latest) · [**Features**](#-features) · [**Shortcuts**](#%EF%B8%8F-keyboard-shortcuts) · [**Settings**](#%EF%B8%8F-settings) · [**Build from source**](#-build-from-source) · [**Feedback**](https://github.com/eternity4719/Kelpad/issues)
+[**Download**](https://github.com/eternity4719/Kelpad/releases/latest) · [**Features**](#-features) · [**Web version**](#-web-version-docker) · [**Shortcuts**](#%EF%B8%8F-keyboard-shortcuts) · [**Settings**](#%EF%B8%8F-settings) · [**Build from source**](#-build-from-source) · [**Feedback**](https://github.com/eternity4719/Kelpad/issues)
 
 </div>
 
@@ -64,6 +66,9 @@ and everything you only glance at (code, diffs, commit details, search results) 
 - Click a file in the tree (or use <kbd>Ctrl</kbd>+<kbd>P</kbd>, a search result or a problem) to open the code popup; tabs at the top hold several files.
   <kbd>Esc</kbd> hides it, and next time the same files and scroll positions are still there
 - Markdown files (READMEs and such) open as a rendered preview, with headings, tables, images and code blocks like on GitHub; one click switches to the source
+- HTML files open as a live web page with the project folder as the site root, just like GitHub Pages:
+  `css/a.css`, `../img/b.png` and `/js/c.js` all resolve and scripts run (opening the file straight in a browser often breaks these);
+  the preview reloads when the file changes and can be opened in your browser with one click
 - Images (png, jpg, svg…) are shown as images; click to switch between fit and actual size
 - Highlighting for 30+ languages: Kotlin, Java, Rust, TypeScript, Python, Go, YAML, TOML, PowerShell…
 - Line numbers, folding, <kbd>Ctrl</kbd>+<kbd>F</kbd> search
@@ -156,7 +161,7 @@ flowchart LR
 
 ## 🚀 Getting started
 
-1. Download `Kelpad-<version>-windows-x64.exe` from [Releases](https://github.com/eternity4719/Kelpad/releases/latest).
+1. Download `Kelpad-<version>-windows-x64.exe` from [Releases](https://github.com/eternity4719/Kelpad/releases/latest) (for a server, see the web version below).
 2. Put it in any folder and double-click it. No installation needed.
 3. Click "Add project folder" and pick a project. The terminal below already opens in that folder.
 4. For diagnostics in the code, install the language server for your language and put it on `PATH` (for TypeScript: `npm i -g typescript-language-server typescript`).
@@ -164,6 +169,39 @@ flowchart LR
 > [!NOTE]
 > Kelpad needs Windows 10 or 11 and Microsoft's WebView2 runtime. Windows 11 ships with it, and Windows 10 usually has it if a recent Edge is installed.
 > If Kelpad doesn't start, install the "Evergreen" runtime from the [WebView2 download page](https://developer.microsoft.com/microsoft-edge/webview2/).
+
+## 🌐 Web version (Docker)
+
+The same interface and features, running on a Linux server (or a NAS, or a cloud VM) and used from a browser: the terminals
+and the code live on the server, so you can pick up where you left off from a laptop or a tablet. Images are built for x64 and arm64.
+
+```bash
+docker run -d --name kelpad --restart unless-stopped \
+  -p 8080:8080 -p 8081:8081 \
+  -v ./kelpad-data:/data \
+  -v ~/code:/workspace \
+  -e KELPAD_PASSWORD='at least 8 characters' \
+  ghcr.io/eternity4719/kelpad
+```
+
+Open `http://your-server:8080`, sign in, and click "Add project folder" to pick a folder under `/workspace`.
+
+| Setting | Meaning |
+|---|---|
+| `KELPAD_PASSWORD` | **Required**, at least 8 characters. The web version can run any command in its terminals, so it refuses to start without one |
+| `-p 8080:8080` | The interface |
+| `-p 8081:8081` | HTML preview (a separate port, so scripts in previewed pages can't reach Kelpad); skip it if you don't preview HTML |
+| `/workspace` | Put your projects here; the folder picker starts here |
+| `/data` | Settings, the project list and other saved state |
+
+- The image includes `git`, `ssh`, `curl` and Node.js 22: run `npm i -g @anthropic-ai/claude-code` in a terminal to use Claude Code,
+  or `npm i -g typescript-language-server typescript` for TypeScript diagnostics.
+- Each browser page has its own terminals; closing or reloading the page ends them.
+- Desktop-only features (File Explorer, the context menu, dropping files on the window) are hidden in the web version.
+
+> [!WARNING]
+> Signing in means running arbitrary commands on the server, just like SSH. If you expose it to the internet, put HTTPS in front
+> (a Caddy or Nginx reverse proxy) and use a long password; keeping it on your home or office network is simpler.
 
 ## ⌨️ Keyboard shortcuts
 
@@ -218,29 +256,36 @@ git clone https://github.com/eternity4719/Kelpad.git
 cd Kelpad\app
 npm install
 npx tauri dev                 # development mode with live reload of the interface
-npx tauri build --no-bundle   # release build: app\src-tauri\target\release\Kelpad.exe
+npx tauri build --no-bundle   # release build: target\release\Kelpad.exe
 ```
+
+Web version: run `npm run build` in `app` first (the interface is compiled into the binary), then `cargo build --release -p kelpad-server`
+in the repository root and start it with `KELPAD_PASSWORD=... target/release/kelpad-server`.
 
 <details>
 <summary><b>Project layout</b></summary>
 
 ```
+core/src/                  core shared by the desktop and web versions (builds on Windows and Linux)
+├─ commands.rs             the table of commands the interface can call
+├─ pty.rs                  pseudo-terminal
+├─ git.rs                  Git operations
+├─ lsp.rs                  language-server client
+├─ files.rs                directory listing, file reading, file list, project search
+├─ preview.rs              the small HTML preview server (project folder as the site root)
+├─ proc.rs                 child processes (no console flashes, cleaned up together with Kelpad)
+├─ settings.rs             settings.json, installed fonts
+├─ i18n.rs                 language of backend messages
+└─ store.rs                saved interface state
+server/src/                web version: HTTP API, WebSocket (terminals and events), sign-in
 app/
-├─ src/                    interface
+├─ src/                    interface (shared by both versions)
 │  ├─ App.tsx              layout, project switching, popups, shortcuts
 │  ├─ components/          project list, file tree, code viewer, terminal, status bar, popups…
 │  │  └─ git/              Git panel, diffs, commit details, branches, remotes
 │  ├─ hooks/               Git status, language servers, terminal tabs, toasts
-│  └─ lib/                 backend API, language table, editor theme, branch graph, translations
-└─ src-tauri/src/          backend
-   ├─ pty.rs               pseudo-terminal
-   ├─ git.rs               Git operations
-   ├─ lsp.rs               language-server client
-   ├─ files.rs             directory listing, file reading, file list, project search
-   ├─ proc.rs              child processes (no console flashes, job-object cleanup)
-   ├─ settings.rs          settings.json, installed fonts
-   ├─ i18n.rs              language of backend messages
-   └─ store.rs             saved interface state
+│  └─ lib/                 ipc.ts (desktop / web boundary), backend API, language table, editor theme, branch graph, translations
+└─ src-tauri/src/          desktop version: wires the core into Tauri, plus Windows-only bits (File Explorer, context menu)
 ```
 
 Interface text is written in Chinese and wrapped in `t("…")`; the English table lives in `app/src/lib/i18n.ts`.
@@ -250,7 +295,8 @@ Run `npm run i18n:check` in `app/` to find untranslated strings.
 
 ## 📦 Releases
 
-Bump the version in `app/src-tauri/tauri.conf.json` and push to `main`: GitHub Actions builds the Windows exe, tags the commit and publishes a release
+Bump the version in `app/src-tauri/tauri.conf.json` and push to `main`: GitHub Actions builds the Windows exe and the web version (Linux x64 / arm64 binaries and the Docker image
+`ghcr.io/eternity4719/kelpad`), tags the commit and publishes a release
 with notes from `.github/release-notes/v<version>.md`. Every download is built by Actions from that version's source and comes with `SHA256SUMS.txt`.
 
 ## 📄 License

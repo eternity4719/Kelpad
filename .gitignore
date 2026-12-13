@@ -3,3 +3,7 @@ app/dist/
 app/src-tauri/target/
 # tauri build 时自动生成(权限 schema)
 app/src-tauri/gen/
+# cargo workspace 的编译产物(桌面版 exe 在 target/release/Kelpad.exe)
+target/
+# 发版时 workflow 按架构摆网页版程序的地方
+docker/

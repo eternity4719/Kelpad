@@ -1,14 +1,82 @@
-mod files;
-mod git;
-mod i18n;
-mod lsp;
-mod proc;
-mod pty;
-mod settings;
-mod shell;
-mod store;
+//! 桌面版:逻辑都在 kelpad-core,这里只把它接到 Tauri 上,再加几样只有 Windows 桌面才有的
+//! (资源管理器、右键菜单、记事本打开设置、窗口)。
 
-use tauri::{Emitter, Manager};
+mod shell;
+
+use kelpad_core::commands::Core;
+use kelpad_core::pty::{PtyEvent, Ptys};
+use kelpad_core::{preview, proc, settings};
+use serde_json::Value;
+use std::path::Path;
+use std::sync::Arc;
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Emitter, Manager, State};
+
+/// 界面调后端的通用入口,命令表在 kelpad_core::commands
+#[tauri::command]
+async fn call(core: State<'_, Core>, cmd: String, args: Value) -> Result<Value, String> {
+    let core = core.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || core.call(&cmd, args)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn pty_spawn(
+    ptys: State<'_, Ptys>,
+    id: u32,
+    shell: String,
+    cwd: String,
+    cols: u16,
+    rows: u16,
+    on_event: Channel<PtyEvent>,
+) -> Result<(), String> {
+    ptys.spawn(id, &shell, &cwd, cols, rows, Box::new(move |e| on_event.send(e).is_ok()))
+}
+
+#[tauri::command]
+fn pty_write(ptys: State<'_, Ptys>, id: u32, data: String) -> Result<(), String> {
+    ptys.write(id, &data)
+}
+
+#[tauri::command]
+fn pty_resize(ptys: State<'_, Ptys>, id: u32, cols: u16, rows: u16) -> Result<(), String> {
+    ptys.resize(id, cols, rows)
+}
+
+#[tauri::command]
+fn pty_kill(ptys: State<'_, Ptys>, id: u32) {
+    ptys.kill(id)
+}
+
+/// 在浏览器里打开网页地址(只认 http/https,防止被拿来起别的程序)
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err(kelpad_core::tr!("只能打开网页地址:{url}", "Only web addresses can be opened: {url}"));
+    }
+    proc::spawn_detached("explorer.exe", Path::new(&url)).map_err(|e| e.to_string())
+}
+
+/// 用记事本打开设置文件
+#[tauri::command]
+fn open_settings(core: State<'_, Core>) -> Result<(), String> {
+    settings::load(&core.config_dir);
+    let path = settings::settings_path(&core.config_dir)?;
+    proc::spawn_detached("notepad.exe", &path).map_err(|e| e.to_string())
+}
+
+fn setup_core(app: &AppHandle) -> Result<Core, Box<dyn std::error::Error>> {
+    let config_dir = app.path().app_config_dir()?;
+    let emit_app = app.clone();
+    let emit: kelpad_core::Emit = Arc::new(move |name, payload| {
+        let _ = emit_app.emit(name, payload);
+    });
+    // 先起预览小服务拿到端口,网址前缀才定得下来;小服务和命令表共用同一份口令表
+    let previews = preview::Previews::default();
+    let port = preview::serve(previews.clone(), None)?;
+    let mut core = Core::new(emit, config_dir, format!("http://127.0.0.1:{port}/"));
+    core.previews = previews;
+    Ok(core)
+}
 
 pub fn run() {
     proc::contain_children();
@@ -26,58 +94,31 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
-        .manage(pty::Ptys::default())
-        .manage(lsp::Lsps::default())
+        .manage(Ptys::default())
+        .setup(|app| {
+            let core = setup_core(app.handle())?;
+            app.manage(core);
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
-            files::list_dir,
-            files::read_file,
-            files::file_mtime,
-            files::list_files,
-            files::search_text,
-            git::git_status,
-            git::git_versions,
-            git::git_stage,
-            git::git_unstage,
-            git::git_discard,
-            git::git_commit,
-            git::git_remote,
-            git::git_log,
-            git::git_commit_detail,
-            git::git_branches,
-            git::git_checkout,
-            git::git_remotes,
-            git::open_url,
-            lsp::lsp_open,
-            lsp::lsp_request,
+            call,
+            pty_spawn,
+            pty_write,
+            pty_resize,
+            pty_kill,
+            open_url,
+            open_settings,
             shell::startup_folder,
             shell::reveal_in_explorer,
-            shell::path_is_dir,
             shell::context_menu_enabled,
             shell::set_context_menu,
-            lsp::lsp_change,
-            lsp::lsp_close,
-            lsp::lsp_list,
-            lsp::lsp_stop,
-            lsp::lsp_stop_root,
-            pty::list_shells,
-            pty::pty_spawn,
-            pty::pty_write,
-            pty::pty_resize,
-            pty::pty_kill,
-            settings::open_settings,
-            settings::get_appearance,
-            settings::save_appearance,
-            settings::list_fonts,
-            i18n::set_language,
-            store::load_state,
-            store::save_state,
         ])
         .build(tauri::generate_context!())
         .expect("Kelpad 启动失败")
         .run(|app, event| {
             // 关窗口时把语言服务一起结束,别留下没人管的 java/node 进程
             if let tauri::RunEvent::Exit = event {
-                lsp::kill_all(app);
+                app.state::<Core>().lsps.kill_all();
             }
         });
 }

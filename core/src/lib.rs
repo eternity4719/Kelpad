@@ -1,0 +1,18 @@
+//! Kelpad 内核:桌面版(Tauri)和网页版(server)共用。这里不碰任何界面框架,
+//! 要推给界面的东西(语言服务报错、终端输出)走调用方给的回调。
+
+pub mod commands;
+pub mod files;
+pub mod git;
+pub mod i18n;
+pub mod lsp;
+pub mod preview;
+pub mod proc;
+pub mod pty;
+pub mod settings;
+pub mod store;
+
+use std::sync::Arc;
+
+/// 往界面推一个事件:事件名 + 内容(桌面版转成 Tauri 事件,网页版发到 WebSocket)
+pub type Emit = Arc<dyn Fn(&str, serde_json::Value) + Send + Sync>;

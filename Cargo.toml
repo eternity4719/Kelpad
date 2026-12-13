@@ -1,0 +1,12 @@
+[workspace]
+resolver = "3"
+# core:文件、Git、终端、语言服务、设置(桌面版和网页版共用)
+# app/src-tauri:桌面版(Windows)
+# server:网页版(Docker),界面编在程序里
+members = ["core", "server", "app/src-tauri"]
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = "s"

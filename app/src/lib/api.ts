@@ -1,5 +1,6 @@
-// 和 Rust 后端打交道的薄封装,命令名和参数与 src-tauri/src 里的 #[tauri::command] 一一对应
-import { Channel, invoke } from "@tauri-apps/api/core";
+// 和后端打交道的薄封装,命令名和参数与 core/src/commands.rs 的命令表一一对应
+import { call, desktop, IS_TAURI, PREVIEW_PORT, SEP } from "./ipc";
+export { ptySpawn, ptyWrite, ptyResize, ptyKill, type PtyEvent } from "./ipc";
 
 export type Entry = { name: string; path: string; dir: boolean };
 
@@ -10,40 +11,29 @@ export type FileContent =
 
 export type ShellInfo = { id: string; label: string };
 
-export type PtyEvent = { kind: "data"; b64: string } | { kind: "exit"; code: number };
+export const listDir = (path: string) => call<Entry[]>("list_dir", { path });
+export const readFile = (path: string) => call<FileContent>("read_file", { path });
+export const fileMtime = (path: string) => call<number | null>("file_mtime", { path });
+export const pathIsDir = (path: string) => call<boolean>("path_is_dir", { path });
+export const listFiles = (root: string) => call<string[]>("list_files", { root });
 
-export const listDir = (path: string) => invoke<Entry[]>("list_dir", { path });
-export const readFile = (path: string) => invoke<FileContent>("read_file", { path });
-export const fileMtime = (path: string) => invoke<number | null>("file_mtime", { path });
+export const listShells = () => call<ShellInfo[]>("list_shells");
 
-export const listShells = () => invoke<ShellInfo[]>("list_shells");
-
-export function ptySpawn(
-  id: number,
-  shell: string,
-  cwd: string,
-  cols: number,
-  rows: number,
-  onEvent: (e: PtyEvent) => void,
-) {
-  const channel = new Channel<PtyEvent>();
-  channel.onmessage = onEvent;
-  return invoke<void>("pty_spawn", { id, shell, cwd, cols, rows, onEvent: channel });
+/** 项目里某个文件的 HTML 预览网址:项目文件夹当网站根目录,相对路径和 GitHub Pages 一样解析 */
+export async function previewUrl(root: string, path: string) {
+  const url = await call<string>("preview_url", { root, path });
+  // 网页版后端只给路径,主机名用浏览器现在访问的这个,端口换成预览端口
+  return IS_TAURI ? url : `${location.protocol}//${location.hostname}:${PREVIEW_PORT}${url}`;
 }
 
-export const ptyWrite = (id: number, data: string) => invoke<void>("pty_write", { id, data });
-export const ptyResize = (id: number, cols: number, rows: number) =>
-  invoke<void>("pty_resize", { id, cols, rows });
-export const ptyKill = (id: number) => invoke<void>("pty_kill", { id });
+export const loadState = () => call<string | null>("load_state");
+export const saveState = (json: string) => call<void>("save_state", { json });
 
-export const startupFolder = () => invoke<string | null>("startup_folder");
-export const pathIsDir = (path: string) => invoke<boolean>("path_is_dir", { path });
-export const revealInExplorer = (path: string) => invoke<void>("reveal_in_explorer", { path });
-export const contextMenuEnabled = () => invoke<boolean>("context_menu_enabled");
-export const setContextMenu = (enable: boolean, label: string) => invoke<void>("set_context_menu", { enable, label });
-
-export const loadState = () => invoke<string | null>("load_state");
-export const saveState = (json: string) => invoke<void>("save_state", { json });
+// 只有桌面版才有
+export const startupFolder = () => desktop<string | null>("startup_folder");
+export const revealInExplorer = (path: string) => desktop<void>("reveal_in_explorer", { path });
+export const contextMenuEnabled = () => desktop<boolean>("context_menu_enabled");
+export const setContextMenu = (enable: boolean, label: string) => desktop<void>("set_context_menu", { enable, label });
 
 /** base64 → 字节,交给 xterm 自己按 UTF-8 拼字(一个汉字被拆在两次输出里也不会乱码) */
 export function decodeBase64(b64: string): Uint8Array {
@@ -59,6 +49,12 @@ export function baseName(path: string): string {
 }
 
 /** 相对项目根的路径,用在标签页提示和状态栏 */
+/** 路径里最后一个分隔符的位置(两种斜杠都认) */
+export const lastSep = (p: string) => Math.max(p.lastIndexOf("\\"), p.lastIndexOf("/"));
+
+/** 拼路径,用后端那台机器的分隔符 */
+export const joinPath = (dir: string, name: string) => `${dir.replace(/[\\/]+$/, "")}${SEP}${name}`;
+
 export function relativePath(root: string, path: string): string {
   const r = root.replace(/[\\/]+$/, "");
   return path.toLowerCase().startsWith(r.toLowerCase()) ? path.slice(r.length).replace(/^[\\/]/, "") : path;

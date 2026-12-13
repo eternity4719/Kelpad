@@ -2,6 +2,7 @@
 // 顺便算出目录树要的标记(哪些文件改了、哪些文件夹里有改动)
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { absPath, gitStatus, type GitStatus } from "../lib/git";
+import { lastSep } from "../lib/api";
 
 const POLL_MS = 3000;
 
@@ -50,10 +51,10 @@ export function useGitStatus(root: string | null) {
       const letter = f.index === "?" ? "U" : f.worktree !== " " ? f.worktree : f.index;
       marks.set(key, letter);
       // 往上每一层文件夹都标「里面有改动」
-      let dir = key.slice(0, key.lastIndexOf("\\"));
+      let dir = key.slice(0, lastSep(key));
       while (dir.length > rootKey.length && !dirs.has(dir)) {
         dirs.add(dir);
-        dir = dir.slice(0, dir.lastIndexOf("\\"));
+        dir = dir.slice(0, lastSep(dir));
       }
     }
     return { marks, dirs };

@@ -1,6 +1,6 @@
 //! 和 Windows 外壳打交道:命令行带文件夹启动、资源管理器右键菜单「用 Kelpad 打开」、在资源管理器中显示文件。
 
-use crate::proc;
+use kelpad_core::proc;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -40,11 +40,6 @@ pub fn reveal_in_explorer(path: String) -> Result<(), String> {
         .spawn()
         .map(drop)
         .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-pub fn path_is_dir(path: String) -> bool {
-    Path::new(&path).is_dir()
 }
 
 // ---------- 资源管理器右键菜单 ----------
@@ -93,7 +88,7 @@ pub fn set_context_menu(enable: bool, label: String) -> Result<(), String> {
             && reg(&["add", key, "/v", "Icon", "/d", &icon, "/f"])
             && reg(&["add", &format!(r"{key}\command"), "/ve", "/d", &command, "/f"]);
         if !ok {
-            return Err(crate::tr!("写注册表失败:{key}", "Failed to write the registry: {key}"));
+            return Err(kelpad_core::tr!("写注册表失败:{key}", "Failed to write the registry: {key}"));
         }
     }
     Ok(())
@@ -107,6 +102,6 @@ pub fn sync_context_menu() {
     if current.to_lowercase().contains(&exe.to_string_lossy().to_lowercase()) {
         return;
     }
-    let label = crate::tr!("用 Kelpad 打开", "Open with Kelpad");
+    let label = kelpad_core::tr!("用 Kelpad 打开", "Open with Kelpad");
     let _ = set_context_menu(true, label);
 }

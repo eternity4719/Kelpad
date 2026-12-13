@@ -1,6 +1,8 @@
 // 语言服务相关的两个弹窗:「问题」列出所有报错,「语言服务」看各个服务的状态、重启
 import { CircleAlert, CircleX, Info, RotateCw, Settings, Square } from "lucide-react";
 import { severityName, type LspDiagnostic, type ServerStatus } from "../lib/lsp";
+import { lastSep } from "../lib/api";
+import { IS_TAURI } from "../lib/ipc";
 import { Modal } from "./Modal";
 import { t } from "../lib/i18n";
 
@@ -39,7 +41,7 @@ export function ProblemsModal({
         {files.map((f) => (
           <div key={f.path} className="search-group">
             <div className="search-file">
-              <span>{f.rel.slice(f.rel.lastIndexOf("\\") + 1)}</span>
+              <span>{f.rel.slice(lastSep(f.rel) + 1)}</span>
               <span className="dim small">{f.rel}</span>
               <span className="count">{f.diags.length}</span>
             </div>
@@ -84,7 +86,8 @@ export function LspModal({
   onSettings: () => void;
   onClose: () => void;
 }) {
-  const actions = (
+  // 网页版的设置文件在服务器数据目录里,没有记事本可开
+  const actions = IS_TAURI && (
     <button className="ghost-btn small" onClick={onSettings}>
       <Settings size={14} /> {t("打开设置")}
     </button>

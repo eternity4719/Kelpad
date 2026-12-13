@@ -1,7 +1,8 @@
 // Ctrl+Shift+F 全项目搜索:按 .gitignore 跳过构建产物;结果按文件分组,点一行打开文件跳到那里
 import { useEffect, useMemo, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
 import { CaseSensitive, Loader2, Regex } from "lucide-react";
+import { call } from "../lib/ipc";
+import { lastSep } from "../lib/api";
 import { Modal } from "./Modal";
 import { t } from "../lib/i18n";
 
@@ -53,7 +54,7 @@ export function SearchModal({ root, initial, onOpen, onClose }: Props) {
     const my = ++seq.current;
     const timer = window.setTimeout(() => {
       setLoading(true);
-      invoke<Result>("search_text", { root, query, regex, caseSensitive: cased })
+      call<Result>("search_text", { root, query, regex, caseSensitive: cased })
         .then((r) => {
           if (my !== seq.current) return;
           setResult(r);
@@ -111,7 +112,7 @@ export function SearchModal({ root, initial, onOpen, onClose }: Props) {
           {groups.map(([path, hits]) => (
             <div key={path} className="search-group">
               <div className="search-file">
-                <span>{path.slice(path.lastIndexOf("\\") + 1)}</span>
+                <span>{path.slice(lastSep(path) + 1)}</span>
                 <span className="dim small">{path}</span>
                 <span className="count">{hits.length}</span>
               </div>

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { fileUrl, SEP } from "../lib/ipc";
 import { openUrl } from "../lib/git";
 import { t } from "../lib/i18n";
 
@@ -20,7 +20,7 @@ function resolvePath(dir: string, rel: string): string {
     if (seg === "..") parts.pop();
     else parts.push(seg);
   }
-  return parts.join("\\");
+  return parts.join(SEP);
 }
 
 /** 和 GitHub 一样的标题锚点:小写、去标点(保留字母数字、组合符号、空格、- _),空格换成 - */
@@ -48,7 +48,7 @@ export function MarkdownView({ path, text, onOpenFile }: Props) {
     if (!root) return;
     root.querySelectorAll("img").forEach((img) => {
       const src = img.getAttribute("src");
-      if (src && !/^(https?:|data:|asset:)/i.test(src)) img.src = convertFileSrc(resolvePath(dir, src));
+      if (src && !/^(https?:|data:|asset:|\/api\/)/i.test(src)) img.src = fileUrl(resolvePath(dir, src));
     });
     const seen = new Map<string, number>();
     root.querySelectorAll("h1, h2, h3, h4, h5, h6").forEach((h) => {

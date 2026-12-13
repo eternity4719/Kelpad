@@ -10,19 +10,21 @@
 
 多标签终端 · 目录树 · 高亮看代码 · Git 面板 · 语言服务报错,切项目一下就换整套,终端进程一直在后台跑。<br>
 给「主要在终端里写代码(比如用 Claude Code、Codex),偶尔要翻翻代码、看看改了什么」的人做的:<br>
-比 Windows 自带的终端多了目录、代码和 Git,又没有 IDE 那么重。
+比 Windows 自带的终端多了目录、代码和 Git,又没有 IDE 那么重。<br>
+Windows 上是一个免安装的 exe;放到服务器上用 Docker 跑,浏览器打开就是同一套界面。
 
 [![Release](https://img.shields.io/github/v/release/eternity4719/Kelpad?style=for-the-badge&color=10b981&label=最新版本)](https://github.com/eternity4719/Kelpad/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/eternity4719/Kelpad/total?style=for-the-badge&color=14b8a6&label=下载)](https://github.com/eternity4719/Kelpad/releases)
 [![Stars](https://img.shields.io/github/stars/eternity4719/Kelpad?style=for-the-badge&color=22d3ee&label=Star)](https://github.com/eternity4719/Kelpad/stargazers)
 <br>
 ![Windows](https://img.shields.io/badge/Windows_10%20%2F%2011-0078D4?style=flat-square&logo=windows&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-网页版-2496ED?style=flat-square&logo=docker&logoColor=white)
 ![Tauri](https://img.shields.io/badge/Tauri_2-24C8DB?style=flat-square&logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react&logoColor=61DAFB)
 ![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)
 
-[**下载**](https://github.com/eternity4719/Kelpad/releases/latest) · [**功能**](#-功能) · [**快捷键**](#%EF%B8%8F-快捷键) · [**设置**](#%EF%B8%8F-设置) · [**从源码编译**](#-从源码编译) · [**反馈**](https://github.com/eternity4719/Kelpad/issues)
+[**下载**](https://github.com/eternity4719/Kelpad/releases/latest) · [**功能**](#-功能) · [**网页版**](#-网页版docker) · [**快捷键**](#%EF%B8%8F-快捷键) · [**设置**](#%EF%B8%8F-设置) · [**从源码编译**](#-从源码编译) · [**反馈**](https://github.com/eternity4719/Kelpad/issues)
 
 </div>
 
@@ -64,6 +66,9 @@ Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主�
 - 点目录树里的文件(或 <kbd>Ctrl</kbd>+<kbd>P</kbd>、搜索结果、问题列表)弹出代码窗,顶上标签可以同时开几个文件;
   <kbd>Esc</kbd> 收起,再打开上次那几个文件和滚动位置都还在
 - Markdown 文件(README 之类)默认显示排版好的预览:标题、表格、图片、代码块像 GitHub 上那样,一键切回源码
+- HTML 文件直接当网页预览,项目文件夹就是网站根目录,和 GitHub Pages 一样:
+  `css/a.css`、`../img/b.png`、`/js/c.js` 这些路径都能找到,脚本照常跑(双击用浏览器打开时这些常常加载不出来);
+  文件改了自动刷新,也能一键在浏览器里打开
 - 图片直接显示(png、jpg、svg……),点一下在「放得下」和「原始大小」之间切
 - 30 多种语言高亮:Kotlin、Java、Rust、TypeScript、Python、Go、YAML、TOML、PowerShell……
 - 行号、折叠、<kbd>Ctrl</kbd>+<kbd>F</kbd> 搜索
@@ -154,7 +159,7 @@ flowchart LR
 
 ## 🚀 开始用
 
-1. 在 [Releases](https://github.com/eternity4719/Kelpad/releases/latest) 下载 `Kelpad-<版本>-windows-x64.exe`。
+1. 在 [Releases](https://github.com/eternity4719/Kelpad/releases/latest) 下载 `Kelpad-<版本>-windows-x64.exe`(要在服务器上用看下一节的网页版)。
 2. 放到任意文件夹,双击运行,不用安装。
 3. 点「添加项目文件夹」选一个项目,下面的终端就已经开在项目目录里了。
 4. 想要代码里的报错提示,装好对应语言的语言服务并放进 `PATH`(比如 TypeScript:`npm i -g typescript-language-server typescript`)。
@@ -162,6 +167,39 @@ flowchart LR
 > [!NOTE]
 > 需要 Windows 10 或 11,以及微软的 WebView2 运行时。Windows 11 自带;Windows 10 装过新版 Edge 一般也有了,
 > 打不开的话去 [WebView2 下载页](https://developer.microsoft.com/microsoft-edge/webview2/) 装「常青版」。
+
+## 🌐 网页版(Docker)
+
+同一套界面和功能,跑在 Linux 服务器(或 NAS、云主机)上,用浏览器打开:终端开在服务器上,代码在服务器上,
+出门用笔记本、平板也能接着干活。镜像支持 x64 和 arm64。
+
+```bash
+docker run -d --name kelpad --restart unless-stopped \
+  -p 8080:8080 -p 8081:8081 \
+  -v ./kelpad-data:/data \
+  -v ~/code:/workspace \
+  -e KELPAD_PASSWORD='至少8位的密码' \
+  ghcr.io/eternity4719/kelpad
+```
+
+打开 `http://服务器地址:8080`,输密码登录,点「添加项目文件夹」从 `/workspace` 里挑一个。
+
+| 设置 | 说明 |
+|---|---|
+| `KELPAD_PASSWORD` | **必填**,至少 8 位。网页版能开终端、跑任意命令,没设密码不启动 |
+| `-p 8080:8080` | 界面 |
+| `-p 8081:8081` | HTML 预览(单独一个端口,预览页里的脚本碰不到 Kelpad);不用 HTML 预览可以不映射 |
+| `/workspace` | 项目放这里;文件夹选择框从这里开始 |
+| `/data` | 设置、项目列表这些存档 |
+
+- 镜像里带了 `git`、`ssh`、`curl` 和 Node.js 22:终端里直接 `npm i -g @anthropic-ai/claude-code` 就能用 Claude Code,
+  `npm i -g typescript-language-server typescript` 就有 TypeScript 报错提示。
+- 每个浏览器页面有自己的终端,关掉页面或刷新,它开的终端随之结束。
+- 只有桌面才有的功能(资源管理器、右键菜单、拖文件进窗口)网页版里不显示。
+
+> [!WARNING]
+> 登录后就能在服务器上执行任意命令,等同于 SSH。放到公网的话前面加一层 HTTPS(Caddy、Nginx 反向代理),
+> 密码设得长一点;只在家里或内网用更省心。
 
 ## ⌨️ 快捷键
 
@@ -215,36 +253,44 @@ git clone https://github.com/eternity4719/Kelpad.git
 cd Kelpad\app
 npm install
 npx tauri dev                 # 开发模式,改了界面自动刷新
-npx tauri build --no-bundle   # 出发布版:app\src-tauri\target\release\Kelpad.exe
+npx tauri build --no-bundle   # 出发布版:target\release\Kelpad.exe
 ```
+
+网页版:先在 `app` 里 `npm run build`(界面会编进程序),再在仓库根目录 `cargo build --release -p kelpad-server`,
+`KELPAD_PASSWORD=... target/release/kelpad-server` 跑起来。
 
 <details>
 <summary><b>目录结构</b></summary>
 
 ```
+core/src/                  内核(桌面版和网页版共用,Windows 和 Linux 都能编)
+├─ commands.rs             界面调后端的命令总表
+├─ pty.rs                  伪终端
+├─ git.rs                  Git 操作
+├─ lsp.rs                  语言服务客户端
+├─ files.rs                列目录、读文件、文件列表、全项目搜索
+├─ preview.rs              HTML 预览的小服务(项目文件夹当网站根目录)
+├─ proc.rs                 起子进程(不弹黑框、结束时连子进程一起收)
+├─ settings.rs             settings.json、本机字体列表
+├─ i18n.rs                 后端提示文字的语言
+└─ store.rs                界面状态存档
+server/src/                网页版:HTTP 接口、WebSocket(终端和事件)、登录
 app/
-├─ src/                    界面
+├─ src/                    界面(两个版本同一套)
 │  ├─ App.tsx              整体布局、项目切换、弹窗、快捷键
 │  ├─ components/          项目列表、目录树、代码查看、终端、状态栏、弹窗……
 │  │  └─ git/              Git 面板、diff、提交详情、分支、远端
 │  ├─ hooks/               Git 状态、语言服务、终端标签、提示
-│  └─ lib/                 后端接口、语言高亮表、编辑器配色、分支线算法、多语言
-└─ src-tauri/src/          后端
-   ├─ pty.rs               伪终端
-   ├─ git.rs               Git 操作
-   ├─ lsp.rs               语言服务客户端
-   ├─ files.rs             列目录、读文件、文件列表、全项目搜索
-   ├─ proc.rs              起子进程(不弹黑框、作业对象收尾)
-   ├─ settings.rs          settings.json、本机字体列表
-   ├─ i18n.rs              后端提示文字的语言
-   └─ store.rs             界面状态存档
+│  └─ lib/                 ipc.ts(桌面 / 网页的分界)、后端接口、语言高亮表、编辑器配色、分支线算法、多语言
+└─ src-tauri/src/          桌面版:把内核接到 Tauri 上,加资源管理器、右键菜单这些 Windows 才有的
 ```
 
 </details>
 
 ## 📦 发版
 
-改 `app/src-tauri/tauri.conf.json` 里的版本号推到 `main`,GitHub Actions 自动编 Windows 程序、打标签、发布 Release,
+改 `app/src-tauri/tauri.conf.json` 里的版本号推到 `main`,GitHub Actions 自动编 Windows 程序和网页版(Linux x64 / arm64 程序、
+Docker 镜像 `ghcr.io/eternity4719/kelpad`)、打标签、发布 Release,
 发布说明取 `.github/release-notes/v<版本号>.md`。所有下载文件都由 Actions 从对应版本的源码构建,附带 `SHA256SUMS.txt`。
 
 ## 📄 许可

@@ -1,12 +1,11 @@
-//! 用户设置:%APPDATA%\com.kelpad.app\settings.json。字体字号在界面的设置弹窗里改,
-//! Git、语言服务这些手写(弹窗里有按钮用记事本打开)。每次用到现读,改完不用重启。
+//! 用户设置:配置目录下的 settings.json(桌面版 %APPDATA%\com.kelpad.app,网页版数据目录)。
+//! 字体字号在界面的设置弹窗里改,Git、语言服务这些手写。每次用到现读,改完不用重启。
 //! 没有这个文件时第一次读会写一份带说明的默认设置。
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
-use std::path::PathBuf;
-use tauri::{AppHandle, Manager};
+use std::path::{Path, PathBuf};
 
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(rename_all = "camelCase", default)]
@@ -59,14 +58,13 @@ const TEMPLATE: &str = r#"{
 }
 "#;
 
-pub fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+pub fn settings_path(dir: &Path) -> Result<PathBuf, String> {
+    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     Ok(dir.join("settings.json"))
 }
 
-pub fn load(app: &AppHandle) -> Settings {
-    let Ok(path) = settings_path(app) else {
+pub fn load(dir: &Path) -> Settings {
+    let Ok(path) = settings_path(dir) else {
         return Settings::default();
     };
     if !path.exists() {
@@ -79,16 +77,14 @@ pub fn load(app: &AppHandle) -> Settings {
         .unwrap_or_default()
 }
 
-#[tauri::command]
-pub fn get_appearance(app: AppHandle) -> Appearance {
-    load(&app).appearance
+pub fn get_appearance(dir: &Path) -> Appearance {
+    load(dir).appearance
 }
 
 /// 只改 appearance 这一项,文件里别的内容(包括手写的说明)原样留着
-#[tauri::command]
-pub fn save_appearance(app: AppHandle, appearance: Appearance) -> Result<(), String> {
-    load(&app);
-    let path = settings_path(&app)?;
+pub fn save_appearance(dir: &Path, appearance: Appearance) -> Result<(), String> {
+    load(dir);
+    let path = settings_path(dir)?;
     let raw = fs::read_to_string(&path).map_err(|e| e.to_string())?;
     let mut doc: serde_json::Value =
         serde_json::from_str(raw.trim_start_matches('\u{feff}')).map_err(|e| {
@@ -102,8 +98,14 @@ pub fn save_appearance(app: AppHandle, appearance: Appearance) -> Result<(), Str
     fs::write(&path, text + "\n").map_err(|e| e.to_string())
 }
 
+/// 本机装了的字体,给设置里的字体框做提示。网页版用的是浏览器那台电脑的字体,服务器上的没意义,给空
+#[cfg(not(windows))]
+pub fn list_fonts() -> Vec<String> {
+    Vec::new()
+}
+
 /// 本机装了的字体(注册表里系统的和当前用户的),给设置里的字体框做提示
-#[tauri::command]
+#[cfg(windows)]
 pub fn list_fonts() -> Vec<String> {
     use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
     let mut names: Vec<String> = [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER]
@@ -117,6 +119,7 @@ pub fn list_fonts() -> Vec<String> {
 }
 
 /// 注册表里 Fonts 键下的值名,形如 `Cascadia Mono Bold (TrueType)`
+#[cfg(windows)]
 fn font_value_names(root: windows_sys::Win32::System::Registry::HKEY) -> Vec<String> {
     use windows_sys::Win32::System::Registry::{HKEY, KEY_READ, RegCloseKey, RegEnumValueW, RegOpenKeyExW};
     let sub: Vec<u16> = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts\0".encode_utf16().collect();
@@ -150,12 +153,14 @@ fn font_value_names(root: windows_sys::Win32::System::Registry::HKEY) -> Vec<Str
     out
 }
 
+#[cfg(windows)]
 const STYLE_WORDS: &[&str] = &[
     "regular", "bold", "italic", "oblique", "light", "semilight", "semibold", "demibold", "medium", "black", "heavy",
     "thin", "extralight", "ultralight", "extrabold", "ultrabold", "book", "condensed", "semicondensed",
 ];
 
 /// `Microsoft YaHei & Microsoft YaHei UI Bold (TrueType)` → [`Microsoft YaHei`, `Microsoft YaHei UI`]
+#[cfg(windows)]
 fn family_names(value: &str) -> Vec<String> {
     let base = value.split(" (").next().unwrap_or(value);
     base.split(" & ")
@@ -168,12 +173,4 @@ fn family_names(value: &str) -> Vec<String> {
             (!name.is_empty()).then_some(name)
         })
         .collect()
-}
-
-/// 用记事本打开设置文件
-#[tauri::command]
-pub fn open_settings(app: AppHandle) -> Result<(), String> {
-    load(&app);
-    let path = settings_path(&app)?;
-    crate::proc::spawn_detached("notepad.exe", &path).map_err(|e| e.to_string())
 }

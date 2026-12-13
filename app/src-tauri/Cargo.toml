@@ -21,23 +21,5 @@ tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 # 记住窗口大小、位置、是否最大化
 tauri-plugin-window-state = "2"
-serde = { version = "1", features = ["derive"] }
+kelpad-core = { path = "../../core" }
 serde_json = "1"
-# 终端:Windows 上走 ConPTY,颜色、光标、交互程序(cc、vim)都和真终端一样
-portable-pty = "0.9"
-base64 = "0.22"
-parking_lot = "0.12"
-# 看代码时认 GBK(bat 脚本)和带 BOM 的 UTF-16
-encoding_rs = "0.8"
-# Ctrl+P 和全项目搜索:按 .gitignore 遍历(ripgrep 同一套)
-ignore = "0.4"
-regex = "1"
-# 把自己放进作业对象:Kelpad 不管怎么退出(包括崩溃、被强杀),起的语言服务都跟着结束
-# 另外读注册表列出本机字体(设置里的字体框提示)
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_JobObjects", "Win32_System_Registry", "Win32_System_Threading"] }
-
-[profile.release]
-lto = true
-codegen-units = 1
-strip = true
-opt-level = "s"

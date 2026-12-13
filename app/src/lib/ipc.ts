@@ -1,0 +1,187 @@
+// 桌面版和网页版的分界:界面代码只调这里,不直接碰 @tauri-apps。
+// 桌面版:Tauri invoke / 事件 / Channel;网页版:POST /api/call/<命令>,事件和终端走一条 WebSocket。
+// 命令表两边是同一份(core/src/commands.rs)。
+import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { listen as tauriListen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+
+export const IS_TAURI = "__TAURI_INTERNALS__" in window;
+
+/** 后端那台机器的路径分隔符:桌面版是 Windows 的 `\`,网页版看服务器(Docker 里是 `/`) */
+export let SEP = "\\";
+/** 网页版打开项目时文件夹选择框从哪开始 */
+export let WORKSPACE = "";
+
+/** 网页版 HTML 预览的端口(和界面不同源) */
+export let PREVIEW_PORT = 0;
+
+export type Session = { loggedIn: boolean; workspace: string; sep: string; version: string; previewPort?: number };
+
+/** 启动时先调:网页版问服务器登录没有、分隔符是什么。桌面版直接算登录了 */
+export async function initSession(): Promise<Session> {
+  if (IS_TAURI) return { loggedIn: true, workspace: "", sep: "\\", version: "" };
+  const s = (await (await fetch("/api/session")).json()) as Session;
+  SEP = s.sep;
+  WORKSPACE = s.workspace;
+  PREVIEW_PORT = s.previewPort ?? 0;
+  return s;
+}
+
+export async function login(password: string): Promise<boolean> {
+  const res = await fetch("/api/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  });
+  return res.ok;
+}
+
+export async function logout() {
+  await fetch("/api/logout", { method: "POST" });
+  location.reload();
+}
+
+/** 调后端命令(core/src/commands.rs 里的那张表) */
+export async function call<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (IS_TAURI) return invoke<T>("call", { cmd, args });
+  const res = await fetch(`/api/call/${cmd}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(args),
+  });
+  if (res.status === 401) {
+    location.reload();
+    throw new Error("not logged in");
+  }
+  const body = await res.json();
+  if (!res.ok) throw typeof body === "string" ? body : JSON.stringify(body);
+  return body as T;
+}
+
+/** 只有桌面版才有的命令(资源管理器、右键菜单、记事本……),网页版界面上不显示这些入口 */
+export function desktop<T>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (!IS_TAURI) return Promise.reject(new Error(`${cmd} is desktop only`));
+  return invoke<T>(cmd, args);
+}
+
+// ---------- 网页版的 WebSocket ----------
+
+type WsMsg =
+  | { type: "event"; name: string; payload: unknown }
+  | { type: "pty"; id: number; event: unknown }
+  | { type: "error"; id: number; message: string };
+
+const eventHandlers = new Map<string, Set<(payload: unknown) => void>>();
+const ptyHandlers = new Map<number, (e: unknown) => void>();
+let socket: WebSocket | null = null;
+let queue: string[] = [];
+
+function ws(): WebSocket {
+  if (socket && socket.readyState <= WebSocket.OPEN) return socket;
+  const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws`);
+  s.onopen = () => {
+    for (const m of queue) s.send(m);
+    queue = [];
+  };
+  s.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data as string) as WsMsg;
+    if (msg.type === "event") eventHandlers.get(msg.name)?.forEach((h) => h(msg.payload));
+    if (msg.type === "pty") ptyHandlers.get(msg.id)?.(msg.event);
+    if (msg.type === "error") {
+      const bytes = new TextEncoder().encode(`\r\n${msg.message}\r\n`);
+      ptyHandlers.get(msg.id)?.({ kind: "data", b64: btoa(String.fromCharCode(...bytes)) });
+    }
+  };
+  // 断了(服务器重启、网络抖)终端已经被结束了,告诉每个终端「退出了」;事件下次用到时重连
+  s.onclose = () => {
+    for (const h of ptyHandlers.values()) h({ kind: "exit", code: -1 });
+    ptyHandlers.clear();
+    socket = null;
+    if (eventHandlers.size > 0) setTimeout(ws, 2000);
+  };
+  socket = s;
+  return s;
+}
+
+function wsSend(msg: object) {
+  const s = ws();
+  const text = JSON.stringify(msg);
+  if (s.readyState === WebSocket.OPEN) s.send(text);
+  else queue.push(text);
+}
+
+/** 订阅后端推来的事件(语言服务报错、状态;桌面版还有「打开文件夹」)。返回取消订阅 */
+export function listen<T>(name: string, handler: (payload: T) => void): () => void {
+  if (IS_TAURI) {
+    const un = tauriListen<T>(name, ({ payload }) => handler(payload));
+    return () => void un.then((f) => f());
+  }
+  const set = eventHandlers.get(name) ?? new Set();
+  set.add(handler as (p: unknown) => void);
+  eventHandlers.set(name, set);
+  ws();
+  return () => set.delete(handler as (p: unknown) => void);
+}
+
+// ---------- 终端 ----------
+
+export type PtyEvent = { kind: "data"; b64: string } | { kind: "exit"; code: number };
+
+export async function ptySpawn(
+  id: number,
+  shell: string,
+  cwd: string,
+  cols: number,
+  rows: number,
+  onEvent: (e: PtyEvent) => void,
+) {
+  if (IS_TAURI) {
+    const channel = new Channel<PtyEvent>();
+    channel.onmessage = onEvent;
+    return invoke<void>("pty_spawn", { id, shell, cwd, cols, rows, onEvent: channel });
+  }
+  ptyHandlers.set(id, (e) => {
+    const ev = e as PtyEvent;
+    if (ev.kind === "exit") ptyHandlers.delete(id);
+    onEvent(ev);
+  });
+  wsSend({ op: "spawn", id, shell, cwd, cols, rows });
+}
+
+export async function ptyWrite(id: number, data: string) {
+  if (IS_TAURI) return invoke<void>("pty_write", { id, data });
+  wsSend({ op: "write", id, data });
+}
+
+export async function ptyResize(id: number, cols: number, rows: number) {
+  if (IS_TAURI) return invoke<void>("pty_resize", { id, cols, rows });
+  wsSend({ op: "resize", id, cols, rows });
+}
+
+export async function ptyKill(id: number) {
+  if (IS_TAURI) return invoke<void>("pty_kill", { id });
+  wsSend({ op: "kill", id });
+}
+
+// ---------- 其他 ----------
+
+/** 本地文件的网址(图片预览、Markdown 里的图片) */
+export function fileUrl(path: string): string {
+  if (IS_TAURI) return convertFileSrc(path);
+  return `/api/file?path=${encodeURIComponent(path)}`;
+}
+
+/** 在浏览器里打开网页地址 */
+export function openExternal(url: string) {
+  if (IS_TAURI) return invoke<void>("open_url", { url });
+  window.open(url, "_blank", "noopener");
+  return Promise.resolve();
+}
+
+export function setWindowTitle(title: string) {
+  if (IS_TAURI) {
+    void getCurrentWindow().setTitle(title);
+    return;
+  }
+  document.title = title;
+}

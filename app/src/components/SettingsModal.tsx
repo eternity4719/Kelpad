@@ -7,6 +7,7 @@ import { openSettings } from "../lib/lsp";
 import { FontPicker } from "./FontPicker";
 import { LANG_OPTIONS, t } from "../lib/i18n";
 import { contextMenuEnabled, setContextMenu } from "../lib/api";
+import { IS_TAURI } from "../lib/ipc";
 import { Modal } from "./Modal";
 
 type Props = {
@@ -45,7 +46,7 @@ export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
 
   useEffect(() => {
     void listFonts().then(setFonts);
-    void contextMenuEnabled().then(setMenuOn);
+    if (IS_TAURI) void contextMenuEnabled().then(setMenuOn);
   }, []);
 
   const update = (next: Appearance) => {
@@ -71,9 +72,11 @@ export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
       <button className="ghost-btn small" onClick={() => update({ ...EMPTY, language: a.language })}>
         <RotateCcw size={13} /> {t("恢复默认")}
       </button>
-      <button className="ghost-btn small" onClick={() => void openSettings()} title={t("Git 远端参数、语言服务这些在 settings.json 里手写")}>
-        <FileJson size={14} /> {t("编辑 settings.json")}
-      </button>
+      {IS_TAURI && (
+        <button className="ghost-btn small" onClick={() => void openSettings()} title={t("Git 远端参数、语言服务这些在 settings.json 里手写")}>
+          <FileJson size={14} /> {t("编辑 settings.json")}
+        </button>
+      )}
     </>
   );
 
@@ -94,7 +97,7 @@ export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
             ))}
           </span>
         </div>
-        <div className="setting-row">
+        {IS_TAURI && <div className="setting-row">
           <div className="setting-label">
             <b>{t("右键菜单")}</b>
             <span className="dim small">{t("在资源管理器里右键文件夹,多一项「用 Kelpad 打开」;Windows 11 要先点「显示更多选项」")}</span>
@@ -113,7 +116,7 @@ export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
             />
             <span>{t("加到资源管理器右键菜单")}</span>
           </label>
-        </div>
+        </div>}
         {ROWS.map((row) => {
           const font = a[row.fontKey];
           const size = a[row.sizeKey] ?? row.defaultSize;

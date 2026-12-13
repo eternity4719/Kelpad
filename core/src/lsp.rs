@@ -2,6 +2,7 @@
 //! 每个项目每种服务一个进程;收到的报错(publishDiagnostics)转成事件推给界面。
 //! 只用来看报错:Kelpad 不改文件,文件在外面被改了由界面通知这里同步(didChange + didSave)。
 
+use crate::Emit;
 use crate::proc;
 use crate::settings;
 use parking_lot::Mutex;
@@ -10,13 +11,12 @@ use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{BufRead, BufReader, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{ChildStdin, ChildStdout, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::thread;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager, State};
 
 struct Def {
     id: &'static str,
@@ -139,7 +139,7 @@ impl Server {
         self.send(&msg);
     }
 
-    fn set_status(&self, app: &AppHandle, state: Option<&str>, message: Option<String>) {
+    fn set_status(&self, emit: &Emit, state: Option<&str>, message: Option<String>) {
         let status = {
             let mut inner = self.inner.lock();
             if let Some(s) = state {
@@ -150,15 +150,22 @@ impl Server {
             }
             inner.status.clone()
         };
-        let _ = app.emit("lsp-status", status);
+        emit("lsp-status", serde_json::to_value(status).unwrap_or_default());
     }
 }
 
-#[derive(Default)]
-pub struct Lsps {
+/// 全部语言服务。克隆的是同一份(内部 Arc),读线程、等待线程各拿一份
+#[derive(Clone)]
+pub struct Lsps(Arc<LspsInner>);
+
+struct LspsInner {
     servers: Mutex<HashMap<String, Arc<Server>>>,
     /// 起不来的(没装、被关掉),免得每打开一个文件都试一次
     failed: Mutex<HashMap<String, ServerStatus>>,
+    /// 报错、状态往界面推
+    emit: Emit,
+    /// 设置文件所在目录(语言服务开关、启动命令覆盖)
+    config_dir: PathBuf,
 }
 
 fn read_message(r: &mut BufReader<ChildStdout>) -> Option<Value> {
@@ -182,7 +189,8 @@ fn read_message(r: &mut BufReader<ChildStdout>) -> Option<Value> {
     Some(serde_json::from_slice(&buf).unwrap_or(Value::Null))
 }
 
-fn handle(app: &AppHandle, server: &Arc<Server>, msg: Value) {
+fn handle(lsps: &Lsps, server: &Arc<Server>, msg: Value) {
+    let emit = &lsps.0.emit;
     let method = msg.get("method").and_then(Value::as_str);
     let params = msg.get("params").cloned().unwrap_or(Value::Null);
     match (method, msg.get("id").cloned()) {
@@ -199,7 +207,7 @@ fn handle(app: &AppHandle, server: &Arc<Server>, msg: Value) {
             server.send(&json!({ "jsonrpc": "2.0", "id": id, "result": result }));
         }
         (Some("textDocument/publishDiagnostics"), None) => {
-            let _ = app.emit(
+            emit(
                 "lsp-diagnostics",
                 json!({ "server": server.key, "pid": server.pid, "uri": params["uri"], "diagnostics": params["diagnostics"] }),
             );
@@ -212,14 +220,14 @@ fn handle(app: &AppHandle, server: &Arc<Server>, msg: Value) {
                 Some("report") => text("message"),
                 _ => String::new(),
             };
-            server.set_status(app, None, Some(message));
+            server.set_status(emit, None, Some(message));
         }
         (Some("window/showMessage"), None) if params["type"] == 1 => {
-            server.set_status(app, None, params["message"].as_str().map(str::to_owned));
+            server.set_status(emit, None, params["message"].as_str().map(str::to_owned));
         }
         (None, Some(id)) if id == INIT_ID => {
             if let Some(err) = msg.get("error") {
-                server.set_status(app, Some("exited"), Some(crate::tr!("初始化失败:{err}", "Initialization failed: {err}")));
+                server.set_status(emit, Some("exited"), Some(crate::tr!("初始化失败:{err}", "Initialization failed: {err}")));
                 return;
             }
             server.send(&json!({ "jsonrpc": "2.0", "method": "initialized", "params": {} }));
@@ -231,7 +239,7 @@ fn handle(app: &AppHandle, server: &Arc<Server>, msg: Value) {
             for m in queued {
                 server.send(&m);
             }
-            server.set_status(app, Some("ready"), Some(String::new()));
+            server.set_status(emit, Some("ready"), Some(String::new()));
         }
         // 界面发的请求回来了
         (None, Some(id)) => {
@@ -248,7 +256,7 @@ fn folder_name(root: &str) -> String {
     Path::new(root).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| root.to_owned())
 }
 
-fn start(app: &AppHandle, lsps: &Lsps, root: &str, def: &'static Def) -> Result<Arc<Server>, ServerStatus> {
+fn start(lsps: &Lsps, root: &str, def: &'static Def) -> Result<Arc<Server>, ServerStatus> {
     let key = key_of(def, root);
     let mut status = ServerStatus {
         key: key.clone(),
@@ -259,7 +267,7 @@ fn start(app: &AppHandle, lsps: &Lsps, root: &str, def: &'static Def) -> Result<
         message: String::new(),
         pid: 0,
     };
-    let settings = settings::load(app);
+    let settings = settings::load(&lsps.0.config_dir);
     let over = settings.language_servers.get(def.id).cloned().unwrap_or_default();
     if over.disabled {
         status.state = "disabled".into();
@@ -309,14 +317,14 @@ fn start(app: &AppHandle, lsps: &Lsps, root: &str, def: &'static Def) -> Result<
         pending: Mutex::new(HashMap::new()),
     });
     // 先登记再起线程:进程一启动就退出时,等待线程要能找到并摘掉它
-    lsps.servers.lock().insert(key, server.clone());
+    lsps.0.servers.lock().insert(key, server.clone());
 
-    let reader_app = app.clone();
+    let reader_lsps = lsps.clone();
     let reader_server = server.clone();
     thread::spawn(move || {
         let mut r = BufReader::new(stdout);
         while let Some(msg) = read_message(&mut r) {
-            handle(&reader_app, &reader_server, msg);
+            handle(&reader_lsps, &reader_server, msg);
         }
     });
 
@@ -336,12 +344,11 @@ fn start(app: &AppHandle, lsps: &Lsps, root: &str, def: &'static Def) -> Result<
         }
     });
 
-    let waiter_app = app.clone();
+    let waiter_lsps = lsps.clone();
     let waiter_server = server.clone();
     thread::spawn(move || {
         let code = child.wait().ok().and_then(|s| s.code());
-        let lsps = waiter_app.state::<Lsps>();
-        let mut servers = lsps.servers.lock();
+        let mut servers = waiter_lsps.0.servers.lock();
         // 只摘自己:重启后同一个 key 可能已经是新进程
         if servers.get(&waiter_server.key).is_some_and(|s| Arc::ptr_eq(s, &waiter_server)) {
             servers.remove(&waiter_server.key);
@@ -356,7 +363,7 @@ fn start(app: &AppHandle, lsps: &Lsps, root: &str, def: &'static Def) -> Result<
                 msg = format!("{msg}:{}", tail.join(" "));
             }
         }
-        waiter_server.set_status(&waiter_app, Some("exited"), Some(msg));
+        waiter_server.set_status(&waiter_lsps.0.emit, Some("exited"), Some(msg));
     });
 
     server.send(&json!({
@@ -381,124 +388,153 @@ fn start(app: &AppHandle, lsps: &Lsps, root: &str, def: &'static Def) -> Result<
             }
         }
     }));
-    server.set_status(app, Some("starting"), Some(crate::tr!("启动中", "Starting")));
+    server.set_status(&lsps.0.emit, Some("starting"), Some(crate::tr!("启动中", "Starting")));
     Ok(server)
 }
 
-fn server_for(app: &AppHandle, lsps: &Lsps, root: &str, path: &str, create: bool) -> Option<Arc<Server>> {
-    if settings::load(app).lsp_enabled == Some(false) {
-        return None;
+impl Lsps {
+    pub fn new(emit: Emit, config_dir: PathBuf) -> Self {
+        Self(Arc::new(LspsInner {
+            servers: Mutex::new(HashMap::new()),
+            failed: Mutex::new(HashMap::new()),
+            emit,
+            config_dir,
+        }))
     }
-    let def = def_for(path)?;
-    let key = key_of(def, root);
-    if let Some(s) = lsps.servers.lock().get(&key) {
-        return Some(s.clone());
-    }
-    if !create || lsps.failed.lock().contains_key(&key) {
-        return None;
-    }
-    match start(app, lsps, root, def) {
-        Ok(s) => Some(s),
-        Err(status) => {
-            let _ = app.emit("lsp-status", status.clone());
-            lsps.failed.lock().insert(key, status);
-            None
+
+    fn server_for(&self, root: &str, path: &str, create: bool) -> Option<Arc<Server>> {
+        if settings::load(&self.0.config_dir).lsp_enabled == Some(false) {
+            return None;
+        }
+        let def = def_for(path)?;
+        let key = key_of(def, root);
+        if let Some(s) = self.0.servers.lock().get(&key) {
+            return Some(s.clone());
+        }
+        if !create || self.0.failed.lock().contains_key(&key) {
+            return None;
+        }
+        match start(self, root, def) {
+            Ok(s) => Some(s),
+            Err(status) => {
+                (self.0.emit)("lsp-status", serde_json::to_value(&status).unwrap_or_default());
+                self.0.failed.lock().insert(key, status);
+                None
+            }
         }
     }
-}
 
-/// 打开文件时调。返回值:这个文件有没有语言服务在管
-#[tauri::command]
-pub fn lsp_open(app: AppHandle, lsps: State<'_, Lsps>, root: String, path: String, text: String) -> bool {
-    let Some(server) = server_for(&app, &lsps, &root, &path, true) else {
-        return false;
-    };
-    let uri = path_to_uri(&path);
-    server.inner.lock().versions.insert(uri.clone(), 1);
-    server.notify(
-        "textDocument/didOpen",
-        json!({ "textDocument": { "uri": uri, "languageId": language_id(&ext_of(&path)), "version": 1, "text": text } }),
-    );
-    true
-}
+    /// 打开文件时调。返回值:这个文件有没有语言服务在管
+    pub fn open(&self, root: &str, path: &str, text: &str) -> bool {
+        let Some(server) = self.server_for(root, path, true) else {
+            return false;
+        };
+        let uri = path_to_uri(path);
+        server.inner.lock().versions.insert(uri.clone(), 1);
+        server.notify(
+            "textDocument/didOpen",
+            json!({ "textDocument": { "uri": uri, "languageId": language_id(&ext_of(path)), "version": 1, "text": text } }),
+        );
+        true
+    }
 
-/// 文件在外面被改了(界面重读之后调)
-#[tauri::command]
-pub fn lsp_change(app: AppHandle, lsps: State<'_, Lsps>, root: String, path: String, text: String) {
-    let Some(server) = server_for(&app, &lsps, &root, &path, false) else {
-        return;
-    };
-    let uri = path_to_uri(&path);
-    let version = {
-        let mut inner = server.inner.lock();
-        let Some(v) = inner.versions.get_mut(&uri) else {
+    /// 文件在外面被改了(界面重读之后调)
+    pub fn change(&self, root: &str, path: &str, text: &str) {
+        let Some(server) = self.server_for(root, path, false) else {
             return;
         };
-        *v += 1;
-        *v
-    };
-    server.notify(
-        "textDocument/didChange",
-        json!({ "textDocument": { "uri": uri, "version": version }, "contentChanges": [{ "text": text }] }),
-    );
-    // 已经在磁盘上了,告诉它「保存过」:rust-analyzer 这类保存时才跑完整检查
-    server.notify("textDocument/didSave", json!({ "textDocument": { "uri": uri } }));
-}
-
-#[tauri::command]
-pub fn lsp_close(app: AppHandle, lsps: State<'_, Lsps>, root: String, path: String) {
-    let Some(server) = server_for(&app, &lsps, &root, &path, false) else {
-        return;
-    };
-    let uri = path_to_uri(&path);
-    if server.inner.lock().versions.remove(&uri).is_none() {
-        return;
+        let uri = path_to_uri(path);
+        let version = {
+            let mut inner = server.inner.lock();
+            let Some(v) = inner.versions.get_mut(&uri) else {
+                return;
+            };
+            *v += 1;
+            *v
+        };
+        server.notify(
+            "textDocument/didChange",
+            json!({ "textDocument": { "uri": uri, "version": version }, "contentChanges": [{ "text": text }] }),
+        );
+        // 已经在磁盘上了,告诉它「保存过」:rust-analyzer 这类保存时才跑完整检查
+        server.notify("textDocument/didSave", json!({ "textDocument": { "uri": uri } }));
     }
-    server.notify("textDocument/didClose", json!({ "textDocument": { "uri": uri } }));
-}
 
-/// 对文件某个位置发请求(textDocument/definition、textDocument/hover),等回复;行列从 0 开始、列按 UTF-16 算
-#[tauri::command]
-pub async fn lsp_request(
-    app: AppHandle,
-    root: String,
-    path: String,
-    method: String,
-    line: u32,
-    character: u32,
-) -> Result<Value, String> {
-    let lsps = app.state::<Lsps>();
-    let server = server_for(&app, &lsps, &root, &path, false)
-        .ok_or_else(|| crate::tr!("这个文件没有语言服务", "No language server for this file"))?;
-    if !server.inner.lock().ready {
-        return Err(crate::tr!("语言服务还在启动", "The language server is still starting"));
+    pub fn close(&self, root: &str, path: &str) {
+        let Some(server) = self.server_for(root, path, false) else {
+            return;
+        };
+        let uri = path_to_uri(path);
+        if server.inner.lock().versions.remove(&uri).is_none() {
+            return;
+        }
+        server.notify("textDocument/didClose", json!({ "textDocument": { "uri": uri } }));
     }
-    let id = server.next_id.fetch_add(1, Ordering::SeqCst);
-    let (tx, rx) = std::sync::mpsc::channel();
-    server.pending.lock().insert(id, tx);
-    server.send(&json!({
-        "jsonrpc": "2.0",
-        "id": id,
-        "method": method,
-        "params": { "textDocument": { "uri": path_to_uri(&path) }, "position": { "line": line, "character": character } }
-    }));
-    let waited = crate::git::blocking(move || {
-        rx.recv_timeout(Duration::from_secs(8)).map_err(|_| crate::tr!("语言服务没有回应", "The language server didn't respond"))
-    })
-    .await;
-    server.pending.lock().remove(&id);
-    let msg = waited?;
-    if let Some(err) = msg.get("error") {
-        return Err(err["message"].as_str().unwrap_or("error").to_owned());
-    }
-    Ok(msg.get("result").cloned().unwrap_or(Value::Null))
-}
 
-#[tauri::command]
-pub fn lsp_list(lsps: State<'_, Lsps>) -> Vec<ServerStatus> {
-    let mut list: Vec<ServerStatus> = lsps.servers.lock().values().map(|s| s.inner.lock().status.clone()).collect();
-    list.extend(lsps.failed.lock().values().cloned());
-    list
+    /// 对文件某个位置发请求(textDocument/definition、textDocument/hover),最多等 8 秒;
+    /// 行列从 0 开始、列按 UTF-16 算。会阻塞,调用方放到阻塞线程上跑
+    pub fn request(&self, root: &str, path: &str, method: &str, line: u32, character: u32) -> Result<Value, String> {
+        let server = self
+            .server_for(root, path, false)
+            .ok_or_else(|| crate::tr!("这个文件没有语言服务", "No language server for this file"))?;
+        if !server.inner.lock().ready {
+            return Err(crate::tr!("语言服务还在启动", "The language server is still starting"));
+        }
+        let id = server.next_id.fetch_add(1, Ordering::SeqCst);
+        let (tx, rx) = std::sync::mpsc::channel();
+        server.pending.lock().insert(id, tx);
+        server.send(&json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "method": method,
+            "params": { "textDocument": { "uri": path_to_uri(path) }, "position": { "line": line, "character": character } }
+        }));
+        let waited = rx
+            .recv_timeout(Duration::from_secs(8))
+            .map_err(|_| crate::tr!("语言服务没有回应", "The language server didn't respond"));
+        server.pending.lock().remove(&id);
+        let msg = waited?;
+        if let Some(err) = msg.get("error") {
+            return Err(err["message"].as_str().unwrap_or("error").to_owned());
+        }
+        Ok(msg.get("result").cloned().unwrap_or(Value::Null))
+    }
+
+    pub fn list(&self) -> Vec<ServerStatus> {
+        let mut list: Vec<ServerStatus> = self.0.servers.lock().values().map(|s| s.inner.lock().status.clone()).collect();
+        list.extend(self.0.failed.lock().values().cloned());
+        list
+    }
+
+    /// 停掉一个语言服务;也清掉「起不来」的记录,下次打开文件重新试
+    pub fn stop(&self, key: &str) {
+        self.0.failed.lock().remove(key);
+        let server = self.0.servers.lock().remove(key);
+        if let Some(s) = server {
+            stop(&s);
+        }
+    }
+
+    /// 项目从列表里移除时,停掉它的全部语言服务
+    pub fn stop_root(&self, root: &str) {
+        let root = root.to_lowercase();
+        self.0.failed.lock().retain(|_, s| s.root.to_lowercase() != root);
+        let removed: Vec<Arc<Server>> = {
+            let mut servers = self.0.servers.lock();
+            let keys: Vec<String> = servers.values().filter(|s| s.root.to_lowercase() == root).map(|s| s.key.clone()).collect();
+            keys.iter().filter_map(|k| servers.remove(k)).collect()
+        };
+        for s in &removed {
+            stop(s);
+        }
+    }
+
+    /// 退出程序时直接结束全部语言服务
+    pub fn kill_all(&self) {
+        for s in self.0.servers.lock().values() {
+            proc::kill_tree(s.pid);
+        }
+    }
 }
 
 fn stop(server: &Arc<Server>) {
@@ -511,37 +547,4 @@ fn stop(server: &Arc<Server>) {
         thread::sleep(Duration::from_millis(1500));
         proc::kill_tree(pid);
     });
-}
-
-/// 停掉一个语言服务;也清掉「起不来」的记录,下次打开文件重新试
-#[tauri::command]
-pub fn lsp_stop(lsps: State<'_, Lsps>, key: String) {
-    lsps.failed.lock().remove(&key);
-    let server = lsps.servers.lock().remove(&key);
-    if let Some(s) = server {
-        stop(&s);
-    }
-}
-
-/// 项目从列表里移除时,停掉它的全部语言服务
-#[tauri::command]
-pub fn lsp_stop_root(lsps: State<'_, Lsps>, root: String) {
-    let root = root.to_lowercase();
-    lsps.failed.lock().retain(|_, s| s.root.to_lowercase() != root);
-    let removed: Vec<Arc<Server>> = {
-        let mut servers = lsps.servers.lock();
-        let keys: Vec<String> = servers.values().filter(|s| s.root.to_lowercase() == root).map(|s| s.key.clone()).collect();
-        keys.iter().filter_map(|k| servers.remove(k)).collect()
-    };
-    for s in &removed {
-        stop(s);
-    }
-}
-
-/// 退出程序时直接结束全部语言服务
-pub fn kill_all(app: &AppHandle) {
-    let lsps = app.state::<Lsps>();
-    for s in lsps.servers.lock().values() {
-        proc::kill_tree(s.pid);
-    }
 }

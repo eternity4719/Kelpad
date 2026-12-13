@@ -1,5 +1,5 @@
-// 语言服务:后端起进程、收报错,这里转成界面用的形状。对应 src-tauri/src/lsp.rs
-import { invoke } from "@tauri-apps/api/core";
+// 语言服务:后端起进程、收报错,这里转成界面用的形状。对应 core/src/lsp.rs
+import { call, desktop, SEP } from "./ipc";
 
 export type LspDiagnostic = {
   range: { start: { line: number; character: number }; end: { line: number; character: number } };
@@ -20,13 +20,13 @@ export type ServerStatus = {
   pid: number;
 };
 
-export const lspOpen = (root: string, path: string, text: string) => invoke<boolean>("lsp_open", { root, path, text });
-export const lspChange = (root: string, path: string, text: string) => invoke<void>("lsp_change", { root, path, text });
-export const lspClose = (root: string, path: string) => invoke<void>("lsp_close", { root, path });
-export const lspList = () => invoke<ServerStatus[]>("lsp_list");
+export const lspOpen = (root: string, path: string, text: string) => call<boolean>("lsp_open", { root, path, text });
+export const lspChange = (root: string, path: string, text: string) => call<void>("lsp_change", { root, path, text });
+export const lspClose = (root: string, path: string) => call<void>("lsp_close", { root, path });
+export const lspList = () => call<ServerStatus[]>("lsp_list");
 /** 对某个位置问语言服务(跳转定义、悬停);行列从 0 开始,列按 UTF-16 */
 export const lspRequest = (root: string, path: string, method: string, line: number, character: number) =>
-  invoke<unknown>("lsp_request", { root, path, method, line, character });
+  call<unknown>("lsp_request", { root, path, method, line, character });
 
 type Range = { start: { line: number; character: number } };
 type Location = { uri: string; range: Range };
@@ -58,12 +58,14 @@ export function hoverMarkdown(result: unknown): string {
   const list = Array.isArray(hover.contents) ? hover.contents : [hover.contents];
   return list.map(one).filter((s) => s.trim()).join("\n\n---\n\n");
 }
-export const lspStop = (key: string) => invoke<void>("lsp_stop", { key });
-export const lspStopRoot = (root: string) => invoke<void>("lsp_stop_root", { root });
-export const openSettings = () => invoke<void>("open_settings");
+export const lspStop = (key: string) => call<void>("lsp_stop", { key });
+export const lspStopRoot = (root: string) => call<void>("lsp_stop_root", { root });
+export const openSettings = () => desktop<void>("open_settings");
 
 /** `file:///D:/a%20b/c.kt`、`file:///d%3A/...` → `D:\a b\c.kt`(盘符统一大写,其余保持原样) */
 export function uriToPath(uri: string): string {
+  // 网页版服务器是 Linux 时:file:///home/a.kt → /home/a.kt
+  if (SEP === "/") return decodeURIComponent(uri.replace(/^file:\/\//, ""));
   const p = decodeURIComponent(uri.replace(/^file:\/\/\/?/, "")).replace(/\//g, "\\");
   return p.replace(/^([a-z]):/, (_, d: string) => `${d.toUpperCase()}:`);
 }
@@ -71,7 +73,7 @@ export function uriToPath(uri: string): string {
 /** 查找用的键:小写路径 */
 export const uriToKey = (uri: string) => uriToPath(uri).toLowerCase();
 
-export const pathKey = (path: string) => path.replace(/\//g, "\\").toLowerCase();
+export const pathKey = (path: string) => path.replace(/[\\/]/g, SEP).replace(/[\\/]+$/, "").toLowerCase();
 
 export function severityName(s: number | undefined): "error" | "warning" | "info" | "hint" {
   if (s === 1) return "error";

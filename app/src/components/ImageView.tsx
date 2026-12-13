@@ -1,7 +1,7 @@
 // 图片预览:png、jpg、gif、webp、svg、ico、bmp 直接显示。默认缩到放得下,点一下看原始大小;
 // 文件被外面改了(重新生成截图)会自动刷新
 import { useEffect, useState } from "react";
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { fileUrl } from "../lib/ipc";
 import { fileMtime } from "../lib/api";
 import { t } from "../lib/i18n";
 import type { FileInfo } from "./CodeView";
@@ -35,7 +35,8 @@ export function ImageView({ path, visible, onInfo }: Props) {
   }, [visible, size]);
 
   // 修改时间拼进地址,文件变了浏览器就不用旧缓存
-  const src = `${convertFileSrc(path)}?v=${mtime ?? 0}`;
+  const url = fileUrl(path);
+  const src = `${url}${url.includes("?") ? "&" : "?"}v=${mtime ?? 0}`;
 
   return (
     <div className="image-view" style={{ display: visible ? "flex" : "none" }}>

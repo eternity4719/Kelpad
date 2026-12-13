@@ -2,11 +2,11 @@
 // 每个项目各有一套打开的文件和终端,切项目只换显示,终端进程不停。
 // 临时查看的东西(diff、提交详情、搜索、问题列表)一律弹窗,主布局不动
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
-import { baseName, listShells, pathIsDir, relativePath, revealInExplorer, startupFolder, type Entry, type ShellInfo } from "./lib/api";
+import { baseName, lastSep, listShells, pathIsDir, relativePath, revealInExplorer, startupFolder, type Entry, type ShellInfo } from "./lib/api";
+import { IS_TAURI, listen, setWindowTitle } from "./lib/ipc";
+import { FolderPicker } from "./components/FolderPicker";
 import { Copy, FileText, FolderOpen, SquareTerminal } from "lucide-react";
 import { ContextMenu } from "./components/ContextMenu";
 import { absPath, gitDiscard, gitStage, gitUnstage, type Change } from "./lib/git";
@@ -50,6 +50,7 @@ type ModalState =
   | { kind: "problems" }
   | { kind: "lsp" }
   | { kind: "settings" }
+  | { kind: "folderPicker" }
   | { kind: "confirm"; title: string; message: React.ReactNode; confirmText: string; onConfirm: () => void }
   | null;
 
@@ -102,7 +103,7 @@ export function App() {
   );
 
   useEffect(() => {
-    void getCurrentWindow().setTitle(project ? `${project.name} — Kelpad` : "Kelpad");
+    setWindowTitle(project ? `${project.name} — Kelpad` : "Kelpad");
   }, [project?.id, project?.name]);
 
   useEffect(() => {
@@ -130,6 +131,8 @@ export function App() {
   );
 
   const addProject = useCallback(async () => {
+    // 网页版选不了服务器上的文件夹,用自己的选择框
+    if (!IS_TAURI) return setModal({ kind: "folderPicker" });
     const picked = await open({ directory: true, multiple: false, title: t("选择项目文件夹") });
     if (typeof picked === "string") addProjectPath(picked);
   }, [addProjectPath]);
@@ -137,10 +140,9 @@ export function App() {
   // 命令行带了文件夹(右键菜单「用 Kelpad 打开」)、或者已经开着时又被这样打开一次:加成项目
   const loaded = !!st;
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || !IS_TAURI) return;
     void startupFolder().then((dir) => dir && addProjectPath(dir));
-    const un = listen<string>("open-folder", ({ payload }) => addProjectPath(payload));
-    return () => void un.then((f) => f());
+    return listen<string>("open-folder", addProjectPath);
   }, [loaded, addProjectPath]);
 
   const [treeMenu, setTreeMenu] = useState<{ entry: Entry; x: number; y: number } | null>(null);
@@ -149,7 +151,8 @@ export function App() {
   const [dropping, setDropping] = useState(false);
   const openFileRef = useRef<(path: string) => void>(() => {});
   useEffect(() => {
-    if (!loaded) return;
+    // 网页版拖进来的是浏览器这台电脑上的文件,服务器上没有,不接
+    if (!loaded || !IS_TAURI) return;
     const un = getCurrentWebview().onDragDropEvent(async ({ payload }) => {
       if (payload.type === "enter" || payload.type === "over") {
         setDropping(true);
@@ -573,6 +576,15 @@ export function App() {
           onClose={closeModal}
         />
       )}
+      {modal?.kind === "folderPicker" && (
+        <FolderPicker
+          onPick={(dir) => {
+            closeModal();
+            addProjectPath(dir);
+          }}
+          onClose={closeModal}
+        />
+      )}
       {modal?.kind === "settings" && (
         <SettingsModal initial={appearance} onChange={setAppearance} onError={toastError} onClose={closeModal} />
       )}
@@ -603,17 +615,21 @@ export function App() {
               onClick: () => void navigator.clipboard.writeText(relativePath(project.path, treeMenu.entry.path).replace(/\\/g, "/")),
             },
             "separator",
-            {
-              label: t("在资源管理器中显示"),
-              icon: <FolderOpen size={14} />,
-              onClick: () => void revealInExplorer(treeMenu.entry.path).catch((e) => toast("error", t("在资源管理器中显示"), String(e))),
-            },
+            ...(IS_TAURI
+              ? [
+                  {
+                    label: t("在资源管理器中显示"),
+                    icon: <FolderOpen size={14} />,
+                    onClick: () => void revealInExplorer(treeMenu.entry.path).catch((e) => toast("error", t("在资源管理器中显示"), String(e))),
+                  },
+                ]
+              : []),
             {
               label: t("在这里开终端"),
               icon: <SquareTerminal size={14} />,
               onClick: () => {
                 const p = treeMenu.entry.path;
-                const dir = treeMenu.entry.dir ? p : p.slice(0, Math.max(p.lastIndexOf("\\"), p.lastIndexOf("/")));
+                const dir = treeMenu.entry.dir ? p : p.slice(0, lastSep(p));
                 terms.open(project.id, undefined, dir);
               },
             },

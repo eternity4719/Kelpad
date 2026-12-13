@@ -24,6 +24,7 @@ import { cmPhrases, phraseSlot, relocalize } from "../lib/phrases";
 import { APPEARANCE_EVENT } from "../lib/appearance";
 import { LANG_EVENT, t } from "../lib/i18n";
 import { MarkdownView } from "./MarkdownView";
+import { HtmlView, isHtml } from "./HtmlView";
 
 export type FileInfo = { language: string; encoding: string; lines: number };
 export type Jump = { line: number; col: number; nonce: number };
@@ -282,7 +283,8 @@ export function CodeView({ root, path, name, visible, diagnostics, jump, lspEpoc
       {error && <div className="placeholder">{error}</div>}
       {content?.kind === "binary" && <div className="placeholder">{t("二进制文件({size}),不预览", { size: formatSize(content.size) })}</div>}
       {content?.kind === "tooLarge" && <div className="placeholder">{t("文件太大({size}),不打开", { size: formatSize(content.size) })}</div>}
-      {preview && content?.kind === "text" && <MarkdownView path={path} text={content.text} onOpenFile={onOpenFile} />}
+      {preview && content?.kind === "text" && isHtml(path) && <HtmlView root={root} path={path} text={content.text} />}
+      {preview && content?.kind === "text" && !isHtml(path) && <MarkdownView path={path} text={content.text} onOpenFile={onOpenFile} />}
       {notice && visible && <div className="code-notice">{notice}</div>}
       <div ref={host} className="cm-host" style={{ display: content?.kind === "text" && !preview ? "block" : "none" }} />
     </div>

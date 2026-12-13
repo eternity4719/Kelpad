@@ -1,7 +1,7 @@
 // Ctrl+P 快速打开:输几个字母模糊匹配文件名,上下键选、回车打开
 import { useEffect, useMemo, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
 import { Modal } from "./Modal";
+import { lastSep, listFiles } from "../lib/api";
 import { t } from "../lib/i18n";
 
 type Props = { root: string; onOpen: (rel: string) => void; onClose: () => void };
@@ -11,7 +11,7 @@ const MAX_SHOWN = 60;
 /** 从 start 开始按子序列匹配:连续、在词首(大写、分隔符后)的命中加分;匹配不上返回 null */
 function matchFrom(path: string, q: string, start: number): { score: number; marks: number[] } | null {
   const p = path.toLowerCase();
-  const nameStart = p.lastIndexOf("\\") + 1;
+  const nameStart = lastSep(p) + 1;
   let s = 0;
   let pi = start;
   let prev = -2;
@@ -35,7 +35,7 @@ function matchFrom(path: string, q: string, start: number): { score: number; mar
 function score(path: string, query: string): { score: number; marks: number[] } | null {
   const q = query.toLowerCase().replace(/\s+/g, "");
   if (!q) return { score: 0, marks: [] };
-  const inName = matchFrom(path, q, path.lastIndexOf("\\") + 1);
+  const inName = matchFrom(path, q, lastSep(path) + 1);
   if (inName) return { score: inName.score + 20, marks: inName.marks };
   return matchFrom(path, q, 0);
 }
@@ -56,7 +56,7 @@ export function QuickOpen({ root, onOpen, onClose }: Props) {
   const list = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    invoke<string[]>("list_files", { root }).then(setFiles).catch(() => setFiles([]));
+    listFiles(root).then(setFiles).catch(() => setFiles([]));
   }, [root]);
 
   const results = useMemo(() => {
@@ -106,7 +106,7 @@ export function QuickOpen({ root, onOpen, onClose }: Props) {
         />
         <div className="picker-list" ref={list}>
           {results.map((r, i) => {
-            const cut = r.path.lastIndexOf("\\") + 1;
+            const cut = lastSep(r.path) + 1;
             return (
               <div
                 key={r.path}

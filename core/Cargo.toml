@@ -1,0 +1,27 @@
+[package]
+name = "kelpad-core"
+description = "Kelpad 内核:文件、Git、终端、语言服务、设置。桌面版和网页版共用,Windows 和 Linux 都能跑"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# 终端:Windows 上走 ConPTY,Linux 上走 openpty
+portable-pty = "0.9"
+base64 = "0.22"
+parking_lot = "0.12"
+# 看代码时认 GBK(bat 脚本)和带 BOM 的 UTF-16
+encoding_rs = "0.8"
+# Ctrl+P 和全项目搜索:按 .gitignore 遍历(ripgrep 同一套)
+ignore = "0.4"
+regex = "1"
+# HTML 预览:按扩展名给 Content-Type、生成网址口令
+mime_guess = "2"
+rand = "0.9"
+
+[target.'cfg(windows)'.dependencies]
+# 作业对象(退出时连语言服务一起结束)、读注册表列字体
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_JobObjects", "Win32_System_Registry", "Win32_System_Threading"] }

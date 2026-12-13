@@ -8,8 +8,7 @@ pub fn is_en() -> bool {
     ENGLISH.load(Ordering::Relaxed)
 }
 
-#[tauri::command]
-pub fn set_language(lang: String) {
+pub fn set_language(lang: &str) {
     ENGLISH.store(!lang.starts_with("zh"), Ordering::Relaxed);
 }
 

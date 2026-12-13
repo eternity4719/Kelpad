@@ -1,8 +1,8 @@
 // 字体、字号:存在 settings.json 的 appearance,改了立刻生效。
 // 界面字号用整页缩放(所有按钮、间距一起放大,不会挤);代码和终端的字号再除以缩放倍数,保持设的就是看到的
-import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { setLanguage } from "./i18n";
+import { call, IS_TAURI } from "./ipc";
 
 export type Appearance = {
   /** 界面语言,null 跟随系统 */
@@ -48,11 +48,13 @@ export function applyAppearance(a: Appearance) {
   root.setProperty("--font-ui", stack(a.uiFont, UI_STACK));
   root.setProperty("--font-code", stack(a.codeFont, CODE_STACK));
   root.setProperty("--code-size", `${(a.codeSize ?? DEFAULTS.codeSize) / zoom}px`);
-  void getCurrentWebview().setZoom(zoom);
+  // 网页版没有窗口缩放,用 CSS zoom 整页放大(效果一样)
+  if (IS_TAURI) void getCurrentWebview().setZoom(zoom);
+  else document.documentElement.style.setProperty("zoom", String(zoom));
   // 代码区、终端要重新量尺寸
   window.dispatchEvent(new Event(APPEARANCE_EVENT));
 }
 
-export const loadAppearance = () => invoke<Appearance>("get_appearance");
-export const saveAppearance = (appearance: Appearance) => invoke<void>("save_appearance", { appearance });
-export const listFonts = () => invoke<string[]>("list_fonts");
+export const loadAppearance = () => call<Appearance>("get_appearance");
+export const saveAppearance = (appearance: Appearance) => call<void>("save_appearance", { appearance });
+export const listFonts = () => call<string[]>("list_fonts");

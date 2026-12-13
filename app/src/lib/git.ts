@@ -1,5 +1,5 @@
 // Git 面板用的后端接口,对应 src-tauri/src/git.rs
-import { invoke } from "@tauri-apps/api/core";
+import { call, openExternal, SEP } from "./ipc";
 import { t } from "./i18n";
 
 export type FileStatus = { path: string; orig: string | null; index: string; worktree: string };
@@ -38,26 +38,26 @@ export type CommitDetail = {
 
 export type Branch = { name: string; current: boolean; remote: boolean; upstream: string | null };
 
-export const gitStatus = (root: string) => invoke<GitStatus>("git_status", { root });
+export const gitStatus = (root: string) => call<GitStatus>("git_status", { root });
 /** mode:"worktree" 没暂存的改动,"index" 已暂存的,其他是提交号 */
 export const gitVersions = (root: string, path: string, orig: string | null, mode: string) =>
-  invoke<Versions>("git_versions", { root, path, orig, mode });
-export const gitStage = (root: string, paths: string[]) => invoke<void>("git_stage", { root, paths });
-export const gitUnstage = (root: string, paths: string[]) => invoke<void>("git_unstage", { root, paths });
+  call<Versions>("git_versions", { root, path, orig, mode });
+export const gitStage = (root: string, paths: string[]) => call<void>("git_stage", { root, paths });
+export const gitUnstage = (root: string, paths: string[]) => call<void>("git_unstage", { root, paths });
 export const gitDiscard = (root: string, tracked: string[], untracked: string[]) =>
-  invoke<void>("git_discard", { root, tracked, untracked });
+  call<void>("git_discard", { root, tracked, untracked });
 export const gitCommit = (root: string, message: string, all: boolean, amend: boolean) =>
-  invoke<string>("git_commit", { root, message, all, amend });
-export const gitRemote = (root: string, op: "push" | "pull" | "fetch") => invoke<string>("git_remote", { root, op });
-export const gitLog = (root: string, all: boolean, limit: number) => invoke<Commit[]>("git_log", { root, all, limit });
-export const gitCommitDetail = (root: string, hash: string) => invoke<CommitDetail>("git_commit_detail", { root, hash });
-export const gitBranches = (root: string) => invoke<Branch[]>("git_branches", { root });
+  call<string>("git_commit", { root, message, all, amend });
+export const gitRemote = (root: string, op: "push" | "pull" | "fetch") => call<string>("git_remote", { root, op });
+export const gitLog = (root: string, all: boolean, limit: number) => call<Commit[]>("git_log", { root, all, limit });
+export const gitCommitDetail = (root: string, hash: string) => call<CommitDetail>("git_commit_detail", { root, hash });
+export const gitBranches = (root: string) => call<Branch[]>("git_branches", { root });
 export const gitCheckout = (root: string, name: string, create: boolean) =>
-  invoke<void>("git_checkout", { root, name, create });
+  call<void>("git_checkout", { root, name, create });
 
 export type Remote = { name: string; fetch: string; push: string };
-export const gitRemotes = (root: string) => invoke<Remote[]>("git_remotes", { root });
-export const openUrl = (url: string) => invoke<void>("open_url", { url });
+export const gitRemotes = (root: string) => call<Remote[]>("git_remotes", { root });
+export const openUrl = (url: string) => openExternal(url);
 
 /**
  * 远端地址 → 网页地址,认不出返回 null:
@@ -116,5 +116,5 @@ export function fullTime(unixSeconds: number): string {
 
 /** 仓库里的相对路径(正斜杠)→ 绝对路径 */
 export function absPath(root: string, rel: string): string {
-  return `${root.replace(/[\\/]+$/, "")}\\${rel.replace(/\/+$/, "").replace(/\//g, "\\")}`;
+  return `${root.replace(/[\\/]+$/, "")}${SEP}${rel.replace(/\/+$/, "").replace(/\//g, SEP)}`;
 }

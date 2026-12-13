@@ -1,15 +1,24 @@
 # Kelpad
 
 一个窗口管所有项目的轻量代码工作台:多标签终端(可分屏)+ 目录树 + 高亮看代码 + Git 面板 + 语言服务报错 + 快速打开 / 全项目搜索。
-Tauri 2(Rust 后端)+ React 19 + TypeScript,只做 Windows。公开仓库,放 GitHub(`eternity4719/Kelpad`)。
+Tauri 2(Rust 后端)+ React 19 + TypeScript。桌面版只做 Windows;另有网页版(Docker,Linux),同一套界面和内核。
+公开仓库,放 GitHub(`eternity4719/Kelpad`)。
 
-## 常用命令(都在 `app/` 下)
+## 常用命令
 
 ```
-npm run build                  # 类型检查 + 打包界面(改完界面必跑)
+# app/ 下
+npm run build                  # 类型检查 + 打包界面(改完界面必跑;网页版把 app/dist 编进程序,也要先跑它)
 npx tauri dev                  # 开发模式
-npx tauri build --no-bundle    # 发布版 exe,在 src-tauri/target/release/Kelpad.exe
+npx tauri build --no-bundle    # 桌面发布版 exe,在仓库根的 target/release/Kelpad.exe(cargo workspace,产物不在 src-tauri 下了)
+# 仓库根下
+cargo check --workspace                                         # 三个 crate 一起查
+cargo check -p kelpad-server --target x86_64-unknown-linux-gnu  # 网页版在 Linux 上编不编得过(本机没 Docker,只能这样查)
+cargo build -p kelpad-server   # 网页版;本机试跑:KELPAD_PASSWORD=testpass123 KELPAD_PORT=18080 KELPAD_PREVIEW_PORT=18081 target/debug/kelpad-server.exe
 ```
+
+网页版本机测法:上面那样起在 18080,浏览器开 `http://127.0.0.1:18080` 登录(测试密码 `testpass123`),终端是 Windows 上的 PowerShell,
+路径分隔符跟服务器走(本机试跑是 `\`,Docker 里是 `/`)。本机没有 Docker,镜像只能在 Actions 上验。
 
 编 Rust 时按全局规矩限线程、降优先级:`CARGO_BUILD_JOBS=6`,进程优先级 Idle(首次全量约 2 分钟)。
 
@@ -33,8 +42,20 @@ npx tauri build --no-bundle    # 发布版 exe,在 src-tauri/target/release/Kelp
 
 ## 结构
 
-后端 `app/src-tauri/src/`:
-- `pty.rs`:伪终端。shell 只认白名单 id(`list_shells`),前端不能传任意程序路径;
+cargo workspace 三个 crate:`core`(内核,不碰 Tauri,Windows 和 Linux 都能编)、`app/src-tauri`(桌面版)、`server`(网页版)。
+**加后端命令只改 `core/src/commands.rs` 那张表**(命令名 + 驼峰参数 → JSON),桌面版的 `call` 命令和网页版的 `POST /api/call/<命令>` 都转到它;
+前端一律经 `app/src/lib/ipc.ts`(`call` / `listen` / `ptySpawn` / `fileUrl` / `openExternal`),**界面代码不直接 import `@tauri-apps`**
+(例外:`App.tsx` 拖放和选文件夹、`appearance.ts` 缩放,都先判 `IS_TAURI`)。只有桌面才有的(资源管理器、右键菜单、记事本)走 `desktop()`,
+界面上按 `IS_TAURI` 藏掉入口。路径分隔符用 `ipc.SEP`(网页版跟服务器走),找最后一个分隔符用 `api.lastSep`,别写死 `\\`。
+
+内核 `core/src/`:
+- `commands.rs`:命令总表 `Core::call`,会阻塞(跑 git、等语言服务),调用方放阻塞线程。
+- `preview.rs`:HTML 预览。项目文件夹当网站根,网址 `/<口令>/<路径>`(口令随机、只在内存),目录不带斜杠先 301、目录找 index.html、
+  无扩展名试 `.html`、`..` 和符号链接出项目一律 404;页面里以 `/` 开头的路径靠 Referer 认出口令 307 跳回去。
+  预览**单独一个端口**(桌面版 127.0.0.1 随机端口 + 核对 Host;网页版 `KELPAD_PREVIEW_PORT` 默认 8081),和 Kelpad 不同源,
+  iframe 才能给 `allow-same-origin`(不给的话浏览器只发不带路径的 Referer,`/` 开头的路径认不出来),预览页的脚本又碰不到 Kelpad 的接口。
+  别把预览挂回 Kelpad 自己的端口下。
+- `pty.rs`:伪终端。shell 只认白名单 id(`list_shells`;Windows 上 pwsh/powershell/cmd/Git Bash,Linux 上 bash/zsh/fish/sh 里装了的),前端不能传任意程序路径;
   启动时去掉 `NO_COLOR`(从 Claude Code 里启动会带上它,终端全变黑白)。
 - `files.rs`:只读,不写项目文件。编码按 BOM → UTF-8 → GBK 认;`list_files` / `search_text` 用 `ignore` 按 .gitignore 遍历。
 - `git.rs`:全部调本机 `git`,查状态带 `--no-optional-locks`(不和终端里的 git 抢锁);拉取只 `--ff-only`,推送从不强推。
@@ -43,20 +64,32 @@ npx tauri build --no-bundle    # 发布版 exe,在 src-tauri/target/release/Kelp
   状态经 `lsp-status`。服务端发来的请求一律要回(不回有的服务会卡住)。重启后 key 不变,界面按 `pid` 分新旧进程。
 - `proc.rs`:起子进程一律 `hidden()`(不弹黑框、`.cmd` 经 cmd.exe);启动时 `contain_children()` 把自己放进
   「句柄关了就杀全部」的作业对象,崩溃或被强杀时语言服务也跟着走;要留下来的(记事本)用 `spawn_detached`。
-- `settings.rs`:`%APPDATA%\com.kelpad.app\settings.json`,每次现读。字体字号存在里面的 `appearance`,
+  Linux 上每个子进程自成进程组,`kill_tree` 杀整组。
+- `settings.rs`:配置目录下的 `settings.json`(桌面版 `%APPDATA%\com.kelpad.app`,网页版 `KELPAD_DATA`),每次现读。字体字号存在里面的 `appearance`,
   界面保存时只改这一项、别的内容原样留着;`list_fonts` 读注册表 Fonts 键列出本机字体。
 - `store.rs`:界面状态整份 JSON 存 `state.json`,格式由前端 `lib/state.ts` 定。
+
+桌面版 `app/src-tauri/src/`:`lib.rs` 只做接线(`call` 转内核、终端接 Tauri Channel、启动预览小服务)和 Windows 才有的
+(`open_url`、记事本打开设置);`shell.rs` 是命令行带文件夹、资源管理器右键菜单、在资源管理器中显示。
+
+网页版 `server/src/`:`main.rs` 路由(`/api/session`、登录、`/api/call/<命令>`、`/api/file?path=` 给图片、`/api/ws`、界面静态文件);
+`auth.rs` 登录(`KELPAD_PASSWORD` 至少 8 位,不设不启动;HttpOnly Cookie;输错停 1 秒);
+`ws.rs` 每个网页一条 WebSocket,推语言服务事件和终端输出、收终端开写改关,**终端归这条连接,断开就全结束**;WebSocket 核对 Origin。
+Docker 镜像 `Dockerfile`(node:22-bookworm-slim 底子,带 git/ssh;程序在 Actions 的 ubuntu-22.04 上编,glibc 要不高于 bookworm 的 2.36)。
 
 前端 `app/src/`:
 - `App.tsx`:布局(左栏 / 终端 / Git 面板)、弹窗(`ModalState` 一个联合类型,同时只开一个)、快捷键;所有项目的终端组件一直挂着,只按当前项目和标签显示。
 - `hooks/`:`useGitStatus`(每 3 秒查 status、算目录树标记)、`useLsp`(报错和服务状态)、`useTerminals`(标签、分屏)、`useToasts`。
 - `components/git/`:Git 面板、`DiffView`(并排 / 内联,一边缺失自动内联)、`DiffModal`、`CommitModal`、`BranchModal`、`HistoryList`。
 - `components/MarkdownView.tsx`:Markdown 预览。marked 转 HTML 后**必须过 DOMPurify**(README 里的脚本、事件属性不能在 Kelpad 里跑);
-  相对路径的图片用 `convertFileSrc` 走 Tauri 的 asset 协议(`tauri.conf.json` 开了 `assetProtocol`,CSP 的 img-src 放了 asset 和 https 给徽章)。
+  相对路径的图片用 `ipc.fileUrl`(桌面版 Tauri 的 asset 协议,`tauri.conf.json` 开了 `assetProtocol`,CSP 的 img-src 放了 asset 和 https 给徽章;网页版 `/api/file`)。
+- `components/HtmlView.tsx`:HTML 预览,iframe 指向预览小服务(见 `core/src/preview.rs`;CSP 的 frame-src 放了 `http://127.0.0.1:*`)。
+  代码窗里 Markdown 和 HTML 都默认预览,右上角切源码。
+- `components/Login.tsx`、`FolderPicker.tsx`:网页版的登录页、选服务器上的文件夹(浏览器选不了)。
   链接:`#` 页内跳、http 用浏览器开、相对路径在代码窗里开。代码窗里 Markdown 默认预览,跳到某一行(搜索、问题)时自动切回源码。
 - `components/git/RemoteModal.tsx` + 后端 `git_remotes`:地址里的账号密码、令牌在**后端**就换成 `***`,别把原地址传到界面;
   `open_url` 只认 http/https。
-- `lib/appearance.ts`:字体字号。界面字号用 WebView 整页缩放(`setZoom`,按钮间距一起放大);
+- `lib/appearance.ts`:字体字号。界面字号用 WebView 整页缩放(`setZoom`,按钮间距一起放大;网页版用 CSS `zoom`);
   代码字号写 CSS 变量 `--code-size`、终端字号给 xterm,两者都除以缩放倍数,设多大看到就是多大。改了发 `kelpad-appearance` 事件,代码区和终端重新量尺寸。
 - `lib/graph.ts`:提交历史分支线的车道算法。`lib/phrases.ts`:CodeMirror 自带文字的中文。
 - `lib/languages.ts`:扩展名 → 高亮;没有 Lezer 语法的用 `@codemirror/legacy-modes`。

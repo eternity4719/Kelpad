@@ -1,7 +1,7 @@
 // 界面语言。代码里直接写中文原文、外面包 t():中文时原样返回,别的语言按对照表换;
 // 对照表里没有的原样显示中文(漏翻一眼就能看出来)。占位符写 {名字},t("{n} 个文件", { n: 3 })
 import { useSyncExternalStore } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { call } from "./ipc";
 
 export type Lang = "zh-CN" | "en";
 
@@ -24,7 +24,7 @@ export const getLang = () => lang;
 /** 按设置切换语言(null 跟随系统);后端的报错和状态提示跟着切 */
 export function setLanguage(pref: string | null) {
   const next: Lang = pref === "en" || pref === "zh-CN" ? pref : detect();
-  void invoke("set_language", { lang: next });
+  void call("set_language", { lang: next }).catch(() => {});
   if (next === lang) return;
   lang = next;
   document.documentElement.lang = next;
@@ -65,6 +65,12 @@ const EN: Record<string, string> = {
   "项目": "Projects",
   "添加项目文件夹": "Add project folder",
   "选择项目文件夹": "Choose a project folder",
+  "打开这个文件夹": "Open this folder",
+  "上一级": "Up one level",
+  "这里没有子文件夹": "No subfolders here",
+  "密码": "Password",
+  "密码不对": "Wrong password",
+  "登录": "Sign in",
   "从列表移除(不会删除文件)": "Remove from list (files are kept)",
   "一个窗口管所有项目:多标签终端、目录树、看代码、Git。": "One window for all your projects: tabbed terminals, file tree, code viewer and Git.",
   "项目会记在左边的列表里,下次打开还在。": "Projects stay in the list on the left for next time.",
