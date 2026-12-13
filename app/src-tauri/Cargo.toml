@@ -1,0 +1,32 @@
+[package]
+name = "kelpad"
+description = "Kelpad:一个窗口管所有项目的轻量代码工作台(多标签终端 + 目录树 + 高亮看代码)"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "kelpad_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# 终端:Windows 上走 ConPTY,颜色、光标、交互程序(cc、vim)都和真终端一样
+portable-pty = "0.9"
+base64 = "0.22"
+parking_lot = "0.12"
+# 看代码时认 GBK(bat 脚本)和带 BOM 的 UTF-16
+encoding_rs = "0.8"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = "s"

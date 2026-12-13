@@ -1,0 +1,58 @@
+// 侧栏上半:项目列表。点一下切过去,目录树、代码、终端整套跟着换
+import { Plus, X } from "lucide-react";
+import type { Project } from "../lib/state";
+
+type Props = {
+  projects: Project[];
+  activeId: string | null;
+  onSelect: (id: string) => void;
+  onAdd: () => void;
+  onRemove: (id: string) => void;
+};
+
+/** 名字首字母配个固定颜色,一眼认出是哪个项目 */
+const PALETTE = ["#34d399", "#60a5fa", "#f472b6", "#fbbf24", "#a78bfa", "#f87171", "#22d3ee", "#fb923c"];
+
+export function avatarColor(name: string): string {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return PALETTE[h % PALETTE.length];
+}
+
+export function ProjectList({ projects, activeId, onSelect, onAdd, onRemove }: Props) {
+  return (
+    <div className="projects">
+      <div className="section-head">
+        <span>项目</span>
+        <button className="icon-btn" title="添加项目文件夹" onClick={onAdd}>
+          <Plus size={15} />
+        </button>
+      </div>
+      <div className="project-items">
+        {projects.map((p) => (
+          <div
+            key={p.id}
+            className={`project-item${p.id === activeId ? " active" : ""}`}
+            title={p.path}
+            onClick={() => onSelect(p.id)}
+          >
+            <span className="avatar" style={{ background: avatarColor(p.name) }}>
+              {p.name.slice(0, 1).toUpperCase()}
+            </span>
+            <span className="project-name">{p.name}</span>
+            <button
+              className="icon-btn remove"
+              title="从列表移除(不会删除文件)"
+              onClick={(e) => {
+                e.stopPropagation();
+                onRemove(p.id);
+              }}
+            >
+              <X size={13} />
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

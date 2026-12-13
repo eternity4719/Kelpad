@@ -1,0 +1,93 @@
+// 中间下半:终端标签页。「+」开默认终端,旁边的小箭头选别的(PowerShell 7 / 命令提示符 / Git Bash)
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Plus, SquareTerminal, X } from "lucide-react";
+import type { ShellInfo } from "../lib/api";
+
+export type TermTab = { id: number; shell: string; label: string; title?: string; exited?: boolean };
+
+/**
+ * 程序设的终端标题:Claude Code 这类会设成有意义的名字,照用;
+ * shell 自己设的是「管理员: C:\Windows\...\powershell.exe」这种路径,换回终端类型名
+ */
+function tabTitle(tab: TermTab): string {
+  const title = tab.title?.replace(/^(管理员|Administrator)\s*[:：]\s*/, "").trim();
+  if (!title || /[\\/][^\\/]+\.exe$/i.test(title) || /^[a-z]:\\/i.test(title)) return tab.label;
+  return title;
+}
+
+type Props = {
+  tabs: TermTab[];
+  activeId: number | null;
+  shells: ShellInfo[];
+  onActivate: (id: number) => void;
+  onNew: (shell?: string) => void;
+  onClose: (id: number) => void;
+  children: React.ReactNode;
+};
+
+export function TerminalPane({ tabs, activeId, shells, onActivate, onNew, onClose, children }: Props) {
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
+    };
+    window.addEventListener("mousedown", close);
+    return () => window.removeEventListener("mousedown", close);
+  }, [menu]);
+
+  return (
+    <div className="terminal-pane">
+      <div className="tabs term-tabs">
+        {tabs.map((tab) => (
+          <div
+            key={tab.id}
+            className={`tab${tab.id === activeId ? " active" : ""}${tab.exited ? " exited" : ""}`}
+            title={tab.title || tab.label}
+            onClick={() => onActivate(tab.id)}
+            onAuxClick={(e) => e.button === 1 && onClose(tab.id)}
+          >
+            <SquareTerminal size={13} className="tab-icon" />
+            <span className="tab-name">{tabTitle(tab)}</span>
+            <button
+              className="tab-close"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose(tab.id);
+              }}
+            >
+              <X size={13} />
+            </button>
+          </div>
+        ))}
+        <div className="new-term" ref={menuRef}>
+          <button className="icon-btn" title="新开终端 (Ctrl+Shift+T)" onClick={() => onNew()}>
+            <Plus size={15} />
+          </button>
+          <button className="icon-btn narrow" title="选择终端类型" onClick={() => setMenu((m) => !m)}>
+            <ChevronDown size={13} />
+          </button>
+          {menu && (
+            <div className="dropdown">
+              {shells.map((s) => (
+                <div
+                  key={s.id}
+                  className="dropdown-item"
+                  onClick={() => {
+                    setMenu(false);
+                    onNew(s.id);
+                  }}
+                >
+                  {s.label}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="terminal-body">{children}</div>
+    </div>
+  );
+}

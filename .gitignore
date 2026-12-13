@@ -1,0 +1,5 @@
+app/node_modules/
+app/dist/
+app/src-tauri/target/
+# tauri build 时自动生成(权限 schema)
+app/src-tauri/gen/

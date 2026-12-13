@@ -1,0 +1,134 @@
+# 发版:改了 app/src-tauri/tauri.conf.json 的版本号推上来就自动发,不用打标签。
+# 只有改了这个文件(或 workflow 本身)的推送才触发;标签 v<版本号> 还不存在就编 Windows exe、建标签、发布 Release,
+# 存在就什么都不编。
+# 发布说明(更新公告)用 .github/release-notes/v<版本号>.md,没写就按提交记录自动生成;版本号带 -(如 0.2.0-beta.1)发成预发布。
+# 在 Actions 页面手动跑:只编不发,产物在那次运行的 Artifacts 里(试编用)。
+name: 发版
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - app/src-tauri/tauri.conf.json
+      # workflow 自己改了也查一遍(版本已经发过就什么都不编);上次 workflow 写坏了没发成的版本,修好推上来就补发
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# 一次只跑一个,后来的排队;不中途取消:发布传附件传到一半被取消,会留下缺附件的 Release
+concurrency:
+  group: release-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      build: ${{ steps.check.outputs.build }}
+      release: ${{ steps.check.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: |
+          version=$(jq -r .version app/src-tauri/tauri.conf.json)
+          if [ -z "$version" ] || [ "$version" = null ]; then
+            echo "::error::tauri.conf.json 里没有 version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "手动试编 $version,不发布"
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # 按标签判断发没发过(草稿 Release 没有标签,不算发过)。退出码 2 是「没有这个标签」,
+          # 别的非零是查不了(网络、权限),直接失败,不能当成「没发过」去重编、覆盖已经发出去的附件
+          found=0
+          git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null || found=$?
+          case $found in
+            0)
+              echo "::notice::v$version 已经发过,不编;要发新版就改版本号"
+              echo "build=false" >> "$GITHUB_OUTPUT"
+              echo "release=false" >> "$GITHUB_OUTPUT"
+              ;;
+            2)
+              echo "新版本 v$version,编好就发"
+              echo "build=true" >> "$GITHUB_OUTPUT"
+              echo "release=true" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error::查不了标签 v$version(git ls-remote 退出码 $found)"
+              exit 1
+              ;;
+          esac
+
+  windows:
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+      - run: npm ci
+        working-directory: app
+      - run: npx tauri build --no-bundle
+        working-directory: app
+      - name: 改成发布用的文件名
+        shell: pwsh
+        run: Copy-Item "app/src-tauri/target/release/Kelpad.exe" "Kelpad-windows-x64.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: Kelpad-windows-x64.exe
+
+  release:
+    needs: [version, windows]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      # 只为了拿发布说明
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: windows
+          path: assets
+          merge-multiple: true
+      # 挂到 Release 上的文件名带版本号(Kelpad-v0.1.0-windows-x64.exe),下载下来分得清新旧
+      - name: 文件名加版本号、算校验值
+        env:
+          TAG: v${{ needs.version.outputs.version }}
+        run: |
+          for f in assets/Kelpad-*; do
+            mv "$f" "assets/Kelpad-$TAG-${f#assets/Kelpad-}"
+          done
+          (cd assets && sha256sum Kelpad-* > SHA256SUMS.txt)
+          ls assets
+          cat assets/SHA256SUMS.txt
+      - name: 建标签、发布
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.version.outputs.version }}
+        run: |
+          notes=".github/release-notes/$TAG.md"
+          if [ -f "$notes" ]; then body=(--notes-file "$notes"); else body=(--generate-notes); fi
+          case "$TAG" in *-*) pre=(--prerelease) ;; *) pre=() ;; esac
+          # 网页上手动建过同名草稿:附件传上去、说明换掉、转正式
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" assets/* --clobber
+            gh release edit "$TAG" --draft=false --target "$GITHUB_SHA" --title "Kelpad $TAG" "${pre[@]}" $([ -f "$notes" ] && echo --notes-file "$notes")
+          else
+            gh release create "$TAG" assets/* --target "$GITHUB_SHA" --title "Kelpad $TAG" "${body[@]}" "${pre[@]}"
+          fi
+          gh release view "$TAG" --json url,assets --jq '.url + " " + ([.assets[].name] | join(", "))'
