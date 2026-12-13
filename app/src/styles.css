@@ -2666,6 +2666,14 @@ kbd {
   gap: 3px;
 }
 
+/* 右边的按钮、分段选择不让左边的长说明挤窄,字不折行 */
+.setting-line > button,
+.setting-line > .seg,
+.setting-line > label {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .control-label {
   font-size: 12px;
   color: var(--text-dim);
