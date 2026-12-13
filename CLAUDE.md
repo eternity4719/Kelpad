@@ -13,6 +13,10 @@ npx tauri build --no-bundle    # 发布版 exe,在 src-tauri/target/release/Kelp
 
 编 Rust 时按全局规矩限线程、降优先级:`CARGO_BUILD_JOBS=6`,进程优先级 Idle(首次全量约 2 分钟)。
 
+**改完直接关掉 Kelpad、编好重新打开,不用看终端里在跑什么、不用问**(2026-12-13 用户定:「我都是测试」)。
+只要确认要关的 Kelpad 不是自己这个会话所在的(查自己的进程链,自己在 Kelpad 终端里就别关)。
+运行中的 exe 被锁、不能覆盖:先 CloseMainWindow 关掉再编,编完 `explorer.exe target\release\Kelpad.exe` 打开(别直接 Start-Process,会带上 NO_COLOR)。
+
 ## 界面原则(用户定的)
 
 - **主界面布局固定不动;diff、提交详情这类临时查看的内容一律弹窗,看完 Esc 关掉**。
