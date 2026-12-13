@@ -36,7 +36,8 @@ export function DiffView({ versions, name }: { versions: Versions | null; name: 
     const old = textOf(versions.old) ?? "";
     const now = textOf(versions.new) ?? "";
     const lang = languageFor(name);
-    const base = [basicSetup, EditorState.readOnly.of(true), zhPhrases, editorTheme, lang ? lang.load() : []];
+    // 自动换行:diff 弹窗里没有横向滚动,长行要折下来才看得全
+    const base = [basicSetup, EditorState.readOnly.of(true), EditorView.lineWrapping, zhPhrases, editorTheme, lang ? lang.load() : []];
     let destroy: () => void;
     if (useInline) {
       const v = new EditorView({
