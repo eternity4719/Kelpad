@@ -71,6 +71,28 @@ const EN: Record<string, string> = {
 
   // 代码窗
   "关闭这个文件 (Ctrl+W)": "Close this file (Ctrl+W)",
+  "没找到定义": "No definition found",
+  "定义在库里,没法打开:{uri}": "The definition is inside a library and can't be opened: {uri}",
+  "图片": "Image",
+  "图片打不开": "Can't open the image",
+  "点一下缩到放得下": "Click to fit",
+  "点一下看原始大小": "Click for actual size",
+
+  // 目录树右键、拖放、右键菜单、终端搜索
+  "打开": "Open",
+  "复制路径": "Copy path",
+  "复制相对路径": "Copy relative path",
+  "在资源管理器中显示": "Reveal in File Explorer",
+  "在这里开终端": "Open terminal here",
+  "松开:文件夹加成项目,文件在代码窗里打开": "Drop: folders become projects, files open in the code popup",
+  "右键菜单": "Context menu",
+  "在资源管理器里右键文件夹,多一项「用 Kelpad 打开」;Windows 11 要先点「显示更多选项」":
+    "Adds \"Open with Kelpad\" when you right-click a folder in File Explorer; on Windows 11 it's under \"Show more options\"",
+  "加到资源管理器右键菜单": "Add to the File Explorer context menu",
+  "用 Kelpad 打开": "Open with Kelpad",
+  "在终端输出里找": "Find in terminal output",
+  "上一个 (Shift+Enter)": "Previous (Shift+Enter)",
+  "下一个 (Enter)": "Next (Enter)",
   "源码": "Source",
   "预览": "Preview",
   "说明": "Note",

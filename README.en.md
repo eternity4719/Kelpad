@@ -55,12 +55,16 @@ and everything you only glance at (code, diffs, commit details, search results) 
 - Terminals of other projects keep running; switch back and the output is still there
 - The file tree refreshes every few seconds, so files created from the terminal show up on their own
 - Changed files are colored by Git status, files with errors turn red
+- Right-click a file or folder: copy its path or relative path, reveal it in File Explorer, open a terminal there
+- Drop a folder on the window to add it as a project (drop a file to open it); drag projects to reorder them
+- "Open with Kelpad" on folders in File Explorer (enable it in Settings); an already open Kelpad takes over instead of opening a second window
 - <kbd>Ctrl</kbd>+<kbd>P</kbd> fuzzy file finder, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> project-wide search (respects `.gitignore`, supports regex)
 
 **📄 Viewing code**
 - Click a file in the tree (or use <kbd>Ctrl</kbd>+<kbd>P</kbd>, a search result or a problem) to open the code popup; tabs at the top hold several files.
   <kbd>Esc</kbd> hides it, and next time the same files and scroll positions are still there
 - Markdown files (READMEs and such) open as a rendered preview, with headings, tables, images and code blocks like on GitHub; one click switches to the source
+- Images (png, jpg, svg…) are shown as images; click to switch between fit and actual size
 - Highlighting for 30+ languages: Kotlin, Java, Rust, TypeScript, Python, Go, YAML, TOML, PowerShell…
 - Line numbers, folding, <kbd>Ctrl</kbd>+<kbd>F</kbd> search
 - Files changed outside (by an AI tool or a branch switch) reload automatically without losing the scroll position
@@ -68,6 +72,7 @@ and everything you only glance at (code, diffs, commit details, search results) 
 
 **🔍 Language-server diagnostics**
 - Opening a file starts the matching language server; errors get squiggles, hover to see why
+- <kbd>Ctrl</kbd>+click or <kbd>F12</kbd> jumps to the definition; hover a name to see its type and docs
 - Works with kotlin-lsp, typescript-language-server, rust-analyzer, jdtls, pyright and gopls, whichever are installed
 - The status bar counts errors and warnings; click for the full list and jump to any of them
 - When Kelpad exits (even on a crash or a forced kill) the language servers exit with it
@@ -87,11 +92,13 @@ and everything you only glance at (code, diffs, commit details, search results) 
 **⌨️ Terminal**
 - A real terminal: Windows ConPTY + xterm.js, true color, mouse and full-screen programs all work
 - Tabs and side-by-side split; PowerShell / PowerShell 7 / Command Prompt / Git Bash
+- <kbd>Ctrl</kbd>+<kbd>F</kbd> in a terminal searches its output
 - Select and <kbd>Ctrl</kbd>+<kbd>C</kbd> to copy, right-click to paste, the same habits as Windows Terminal
 - <kbd>Shift</kbd>+<kbd>Enter</kbd> inserts a newline in Claude Code instead of sending
 
 **🪶 Lightweight**
 - A single exe, no installer; uses the system WebView2 instead of bundling a browser
+- Remembers the window size, position and maximized state
 - Separate font and size settings for the interface, code and terminal
 - Interface in English or Simplified Chinese, following the system language by default
 
@@ -168,7 +175,8 @@ flowchart LR
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> | New terminal |
 | <kbd>Ctrl</kbd> + <kbd>,</kbd> | Settings (language, fonts, sizes) |
 | <kbd>Ctrl</kbd> + <kbd>W</kbd> | In the code popup: close the current file (otherwise left to the terminal) |
-| <kbd>Ctrl</kbd> + <kbd>F</kbd> | Find in the code |
+| <kbd>Ctrl</kbd> + <kbd>F</kbd> | Find in the code; in a terminal, find in its output |
+| <kbd>Ctrl</kbd> + click / <kbd>F12</kbd> | Go to definition (needs a language server) |
 | <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | In the commit message box: commit |
 | <kbd>Esc</kbd> | Close the popup |
 | <kbd>Ctrl</kbd> + <kbd>C</kbd> | In the terminal: copy if text is selected, otherwise interrupt as usual |

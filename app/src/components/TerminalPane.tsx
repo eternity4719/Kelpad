@@ -4,7 +4,15 @@ import { ChevronDown, Columns2, Plus, SquareTerminal, X } from "lucide-react";
 import type { ShellInfo } from "../lib/api";
 import { t } from "../lib/i18n";
 
-export type TermTab = { id: number; shell: string; label: string; title?: string; exited?: boolean };
+export type TermTab = {
+  id: number;
+  shell: string;
+  label: string;
+  title?: string;
+  exited?: boolean;
+  /** 不在项目根目录开的(目录树右键「在这里开终端」) */
+  cwd?: string;
+};
 
 /**
  * 程序设的终端标题:Claude Code 这类会设成有意义的名字,照用;

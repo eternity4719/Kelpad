@@ -7,6 +7,7 @@ import { baseName, relativePath } from "../lib/api";
 import { pathKey, type LspDiagnostic } from "../lib/lsp";
 import { CodeView, type FileInfo, type Jump } from "./CodeView";
 import { isMarkdown } from "./MarkdownView";
+import { ImageView, isImage } from "./ImageView";
 import { Modal } from "./Modal";
 import { t } from "../lib/i18n";
 
@@ -21,6 +22,8 @@ type Props = {
   onActivate: (path: string) => void;
   onCloseFile: (path: string) => void;
   onOpenFile: (path: string) => void;
+  /** 跳转定义:打开文件并跳到那一行 */
+  onOpenAt: (path: string, line: number, col: number) => void;
   onHide: () => void;
   onInfo: (info: FileInfo | null) => void;
 };
@@ -108,7 +111,10 @@ export function CodeModal(p: Props) {
   return (
     <Modal title={tabs} actions={actions} onClose={p.onHide} hidden={!p.open}>
       <div className="editor-body">
-        {p.openFiles.map((path) => (
+        {p.openFiles.map((path) =>
+          isImage(path) ? (
+            <ImageView key={path} path={path} visible={p.open && path === active} onInfo={p.onInfo} />
+          ) : (
           <CodeView
             key={path}
             root={p.root}
@@ -120,9 +126,11 @@ export function CodeModal(p: Props) {
             lspEpoch={p.lspEpoch}
             preview={previewing(path)}
             onOpenFile={p.onOpenFile}
+            onOpenAt={p.onOpenAt}
             onInfo={p.onInfo}
           />
-        ))}
+          ),
+        )}
       </div>
     </Modal>
   );

@@ -25,17 +25,18 @@ export function useTerminals(shells: ShellInfo[]) {
   }, []);
 
   const makeTab = useCallback(
-    (shellId?: string): TermTab | null => {
+    (shellId?: string, cwd?: string): TermTab | null => {
       const shell = shells.find((s) => s.id === shellId) ?? shells[0];
       if (!shell) return null;
-      return { id: nextId.current++, shell: shell.id, label: shell.label };
+      return { id: nextId.current++, shell: shell.id, label: shell.label, cwd };
     },
     [shells],
   );
 
+  /** cwd 不给就开在项目根目录 */
   const open = useCallback(
-    (pid: string, shellId?: string) => {
-      const tab = makeTab(shellId);
+    (pid: string, shellId?: string, cwd?: string) => {
+      const tab = makeTab(shellId, cwd);
       if (!tab) return;
       patch(pid, (t) => {
         // 分屏时焦点在右边,新终端换到右边

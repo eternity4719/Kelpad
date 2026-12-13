@@ -17,6 +17,10 @@ tauri-build = { version = "2", features = [] }
 # protocol-asset:Markdown 预览里显示本地图片(README 引用的截图)
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
+# 再开一个 Kelpad 时切到已经开着的窗口(把要打开的文件夹交给它)
+tauri-plugin-single-instance = "2"
+# 记住窗口大小、位置、是否最大化
+tauri-plugin-window-state = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # 终端:Windows 上走 ConPTY,颜色、光标、交互程序(cc、vim)都和真终端一样

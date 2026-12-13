@@ -6,6 +6,7 @@ import { applyAppearance, DEFAULTS, EMPTY, LIMITS, listFonts, saveAppearance, ty
 import { openSettings } from "../lib/lsp";
 import { FontPicker } from "./FontPicker";
 import { LANG_OPTIONS, t } from "../lib/i18n";
+import { contextMenuEnabled, setContextMenu } from "../lib/api";
 import { Modal } from "./Modal";
 
 type Props = {
@@ -39,8 +40,12 @@ export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
   const [fonts, setFonts] = useState<string[]>([]);
   const timer = useRef<number | undefined>(undefined);
 
+  /** 资源管理器右键菜单开没开;null = 还没查到 */
+  const [menuOn, setMenuOn] = useState<boolean | null>(null);
+
   useEffect(() => {
     void listFonts().then(setFonts);
+    void contextMenuEnabled().then(setMenuOn);
   }, []);
 
   const update = (next: Appearance) => {
@@ -88,6 +93,26 @@ export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
               </button>
             ))}
           </span>
+        </div>
+        <div className="setting-row">
+          <div className="setting-label">
+            <b>{t("右键菜单")}</b>
+            <span className="dim small">{t("在资源管理器里右键文件夹,多一项「用 Kelpad 打开」;Windows 11 要先点「显示更多选项」")}</span>
+          </div>
+          <label className="switch-row">
+            <input
+              type="checkbox"
+              checked={menuOn ?? false}
+              disabled={menuOn === null}
+              onChange={(e) => {
+                const on = e.target.checked;
+                setContextMenu(on, t("用 Kelpad 打开"))
+                  .then(() => setMenuOn(on))
+                  .catch((err) => onError(t("右键菜单"), String(err)));
+              }}
+            />
+            <span>{t("加到资源管理器右键菜单")}</span>
+          </label>
         </div>
         {ROWS.map((row) => {
           const font = a[row.fontKey];

@@ -17,6 +17,8 @@ type Props = {
   errorFiles: Set<string>;
   onToggle: (path: string) => void;
   onOpen: (path: string) => void;
+  /** 右键一个文件或文件夹(x、y 是鼠标位置) */
+  onMenu: (entry: Entry, x: number, y: number) => void;
 };
 
 const REFRESH_MS = 4000;
@@ -35,7 +37,11 @@ function FileIcon({ name }: { name: string }) {
   return <File size={15} className="fi" />;
 }
 
-export function FileTree({ root, rootName, expanded, activeFile, gitMarks, gitDirs, errorFiles, onToggle, onOpen }: Props) {
+export function FileTree({ root, rootName, expanded, activeFile, gitMarks, gitDirs, errorFiles, onToggle, onOpen, onMenu }: Props) {
+  const menu = (e: React.MouseEvent, entry: Entry) => {
+    e.preventDefault();
+    onMenu(entry, e.clientX, e.clientY);
+  };
   const [children, setChildren] = useState<Record<string, Entry[]>>({});
   const [error, setError] = useState<string | null>(null);
   const loaded = useRef<Record<string, string>>({});
@@ -92,7 +98,13 @@ export function FileTree({ root, rootName, expanded, activeFile, gitMarks, gitDi
         const dirClass = mark ? ` git-${mark}` : gitDirs.has(key) ? " git-dir" : "";
         return (
           <div key={e.path}>
-            <div className={`tree-row${dirClass}`} style={pad} onClick={() => onToggle(e.path)} title={e.path}>
+            <div
+              className={`tree-row${dirClass}`}
+              style={pad}
+              onClick={() => onToggle(e.path)}
+              onContextMenu={(ev) => menu(ev, e)}
+              title={e.path}
+            >
               <ChevronRight size={14} className={`chevron${open ? " open" : ""}`} />
               {open ? <FolderOpen size={15} className="fi fi-folder" /> : <Folder size={15} className="fi fi-folder" />}
               <span className="tree-name">{e.name}</span>
@@ -109,6 +121,7 @@ export function FileTree({ root, rootName, expanded, activeFile, gitMarks, gitDi
           className={`tree-row${e.path === activeFile ? " active" : ""}${mark ? ` git-${mark}` : ""}${hasError ? " has-error" : ""}`}
           style={pad}
           onClick={() => onOpen(e.path)}
+          onContextMenu={(ev) => menu(ev, e)}
           title={e.path}
         >
           <span className="chevron-space" />

@@ -1,8 +1,10 @@
 // 一个终端标签页:xterm.js 画界面,后端伪终端跑真的 PowerShell/cmd/bash。
 // 切项目、切标签只是藏起来,进程一直在跑;关标签页才结束进程
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, CaseSensitive, X } from "lucide-react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import "@xterm/xterm/css/xterm.css";
@@ -48,11 +50,27 @@ const THEME = {
   brightWhite: "#ffffff",
 };
 
+/** 终端搜索的高亮:所有命中淡黄,当前那个亮黄 */
+const FIND_DECORATIONS = {
+  matchBackground: "#4a3f1c",
+  matchBorder: "#8a7330",
+  matchOverviewRuler: "#8a7330",
+  activeMatchBackground: "#b8912e",
+  activeMatchBorder: "#ffcb6b",
+  activeMatchColorOverviewRuler: "#ffcb6b",
+};
+
 export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
   const fit = useRef<FitAddon | null>(null);
   const prevSlot = useRef<Slot>(null);
+  const search = useRef<SearchAddon | null>(null);
+  const findInput = useRef<HTMLInputElement>(null);
+  const [finding, setFinding] = useState(false);
+  const [query, setQuery] = useState("");
+  const [cased, setCased] = useState(false);
+  const [hits, setHits] = useState<{ index: number; count: number } | null>(null);
   // 回调每次渲染都是新的,放进 ref 免得终端跟着重建
   const callbacks = useRef({ onExit, onTitle, onFocus });
   callbacks.current = { onExit, onTitle, onFocus };
@@ -72,6 +90,10 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
     const f = new FitAddon();
     t.loadAddon(f);
     t.loadAddon(new WebLinksAddon());
+    const s = new SearchAddon();
+    t.loadAddon(s);
+    search.current = s;
+    const resultsSub = s.onDidChangeResults(({ resultIndex, resultCount }) => setHits({ index: resultIndex, count: resultCount }));
     t.open(host.current!);
     try {
       const webgl = new WebglAddon();
@@ -92,6 +114,12 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
     t.attachCustomKeyEventHandler((e) => {
       if (e.type !== "keydown") return true;
       const key = e.key.toLowerCase();
+      // Ctrl+F 在终端输出里找字(和 VS Code 的终端一样,不发给程序)
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyF") {
+        setFinding(true);
+        requestAnimationFrame(() => findInput.current?.select());
+        return false;
+      }
       // 有选中文字时 Ctrl+C 是复制,没选中照常发中断
       if (e.ctrlKey && !e.altKey && key === "c" && t.hasSelection()) {
         copySelection();
@@ -159,6 +187,7 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
     return () => {
       window.removeEventListener(APPEARANCE_EVENT, onAppearance);
       observer.disconnect();
+      resultsSub.dispose();
       dataSub.dispose();
       titleSub.dispose();
       void ptyKill(id);
@@ -179,5 +208,70 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
     });
   }, [slot, id]);
 
-  return <div ref={host} className={`terminal-host slot-${slot ?? "hidden"}`} />;
+  const find = (next: boolean, q = query, caseSensitive = cased) => {
+    const s = search.current;
+    if (!s) return;
+    if (!q) {
+      s.clearDecorations();
+      setHits(null);
+      return;
+    }
+    const opts = { caseSensitive, decorations: FIND_DECORATIONS, incremental: next };
+    if (next) s.findNext(q, opts);
+    else s.findPrevious(q, opts);
+  };
+
+  const closeFind = () => {
+    setFinding(false);
+    search.current?.clearDecorations();
+    setHits(null);
+    term.current?.focus();
+  };
+
+  return (
+    <div className={`terminal-host slot-${slot ?? "hidden"}`}>
+      <div ref={host} className="terminal-xterm" />
+      {finding && (
+        <div className="term-find">
+          <input
+            ref={findInput}
+            autoFocus
+            placeholder={tr("在终端输出里找")}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              find(true, e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") find(!e.shiftKey);
+              if (e.key === "Escape") {
+                e.preventDefault();
+                closeFind();
+              }
+            }}
+          />
+          <span className="term-find-count">{hits && query ? (hits.count ? `${hits.index + 1}/${hits.count}` : tr("没找到")) : ""}</span>
+          <button
+            className={`icon-btn${cased ? " on" : ""}`}
+            title={tr("区分大小写")}
+            onClick={() => {
+              setCased(!cased);
+              find(true, query, !cased);
+            }}
+          >
+            <CaseSensitive size={14} />
+          </button>
+          <button className="icon-btn" title={tr("上一个 (Shift+Enter)")} onClick={() => find(false)}>
+            <ArrowUp size={14} />
+          </button>
+          <button className="icon-btn" title={tr("下一个 (Enter)")} onClick={() => find(true)}>
+            <ArrowDown size={14} />
+          </button>
+          <button className="icon-btn" title={tr("关闭 (Esc)")} onClick={closeFind}>
+            <X size={14} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }

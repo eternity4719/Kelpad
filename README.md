@@ -55,12 +55,16 @@ Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主�
 - 切走的项目终端照样在跑,切回来接着看输出
 - 目录树几秒刷新一次:终端里新建的文件自动冒出来
 - 改过的文件按 Git 状态上色,有报错的文件名标红
+- 右键文件或文件夹:复制路径 / 相对路径、在资源管理器中显示、在这里开一个终端
+- 把文件夹拖进窗口就加成项目(拖文件进来直接打开),项目列表按住拖动排序
+- 资源管理器里右键文件夹「用 Kelpad 打开」(设置里开);已经开着就切过去,不会多开一个窗口
 - <kbd>Ctrl</kbd>+<kbd>P</kbd> 按文件名模糊查找,<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> 全项目搜索(遵守 `.gitignore`,支持正则)
 
 **📄 看代码**
 - 点目录树里的文件(或 <kbd>Ctrl</kbd>+<kbd>P</kbd>、搜索结果、问题列表)弹出代码窗,顶上标签可以同时开几个文件;
   <kbd>Esc</kbd> 收起,再打开上次那几个文件和滚动位置都还在
 - Markdown 文件(README 之类)默认显示排版好的预览:标题、表格、图片、代码块像 GitHub 上那样,一键切回源码
+- 图片直接显示(png、jpg、svg……),点一下在「放得下」和「原始大小」之间切
 - 30 多种语言高亮:Kotlin、Java、Rust、TypeScript、Python、Go、YAML、TOML、PowerShell……
 - 行号、折叠、<kbd>Ctrl</kbd>+<kbd>F</kbd> 搜索
 - 文件被外面改了(AI 写代码、切分支)自动重读,滚动位置不丢
@@ -68,6 +72,7 @@ Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主�
 
 **🔍 语言服务报错**
 - 打开文件时自动启动对应的语言服务,代码里画波浪线,鼠标放上去看原因
+- <kbd>Ctrl</kbd>+点击或 <kbd>F12</kbd> 跳到定义,鼠标停在名字上看类型和文档
 - 支持 kotlin-lsp、typescript-language-server、rust-analyzer、jdtls、pyright、gopls,装了哪个用哪个
 - 状态栏显示报错和警告数,点开是全部问题的列表,点一条跳过去
 - Kelpad 退出(哪怕是崩溃、被强制结束)时语言服务一起结束,不留后台进程
@@ -87,11 +92,13 @@ Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主�
 **⌨️ 终端**
 - 真终端:Windows ConPTY + xterm.js,真彩色、鼠标、全屏程序都正常
 - 多标签,还能左右分屏;PowerShell / PowerShell 7 / 命令提示符 / Git Bash 随便开
+- 终端里 <kbd>Ctrl</kbd>+<kbd>F</kbd> 在输出里找字
 - 选中即可 <kbd>Ctrl</kbd>+<kbd>C</kbd> 复制,右键粘贴,和 Windows Terminal 一个习惯
 - <kbd>Shift</kbd>+<kbd>Enter</kbd> 在 Claude Code 里是换行,不会直接发出去
 
 **🪶 轻**
 - 一个 exe,免安装;用系统自带的 WebView2,不打包浏览器内核
+- 记住窗口大小、位置和是否最大化
 - 界面、代码、终端的字体字号各自能调
 - 界面支持简体中文和 English,默认跟随系统,设置里随时切换
 
@@ -166,7 +173,8 @@ flowchart LR
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> | 新开一个终端 |
 | <kbd>Ctrl</kbd> + <kbd>,</kbd> | 设置(语言、字体、字号) |
 | <kbd>Ctrl</kbd> + <kbd>W</kbd> | 代码窗里:关闭当前文件(代码窗没开时留给终端) |
-| <kbd>Ctrl</kbd> + <kbd>F</kbd> | 在代码里搜索 |
+| <kbd>Ctrl</kbd> + <kbd>F</kbd> | 在代码里搜索;焦点在终端时在终端输出里找 |
+| <kbd>Ctrl</kbd> + 点击 / <kbd>F12</kbd> | 跳到定义(要有语言服务) |
 | <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | 在提交信息框里:提交 |
 | <kbd>Esc</kbd> | 关掉弹窗 |
 | <kbd>Ctrl</kbd> + <kbd>C</kbd> | 终端里有选中文字时复制,没选中照常中断程序 |

@@ -1,4 +1,5 @@
-// 侧栏上半:项目列表。点一下切过去,目录树、代码、终端整套跟着换
+// 侧栏上半:项目列表。点一下切过去,目录树、代码、终端整套跟着换;按住拖动可以排序
+import { useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import type { Project } from "../lib/state";
 import { t } from "../lib/i18n";
@@ -9,6 +10,7 @@ type Props = {
   onSelect: (id: string) => void;
   onAdd: () => void;
   onRemove: (id: string) => void;
+  onMove: (from: number, to: number) => void;
 };
 
 /** 名字首字母配个固定颜色,一眼认出是哪个项目 */
@@ -20,7 +22,49 @@ export function avatarColor(name: string): string {
   return PALETTE[h % PALETTE.length];
 }
 
-export function ProjectList({ projects, activeId, onSelect, onAdd, onRemove }: Props) {
+/** 按下后移动超过这么多像素才算拖动,不然就是点击 */
+const DRAG_THRESHOLD = 4;
+
+export function ProjectList({ projects, activeId, onSelect, onAdd, onRemove, onMove }: Props) {
+  // 拖动排序用指针事件自己做:Tauri 开了「拖文件进窗口」,Windows 上网页自带的拖放就不能用了
+  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
+  const start = useRef<{ index: number; y: number; moved: boolean } | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+
+  const indexAt = (y: number) => {
+    const rows = [...(list.current?.children ?? [])] as HTMLElement[];
+    const i = rows.findIndex((r) => y < r.getBoundingClientRect().top + r.offsetHeight / 2);
+    return i < 0 ? rows.length - 1 : i;
+  };
+
+  const onPointerDown = (e: React.PointerEvent, index: number) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+    start.current = { index, y: e.clientY, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const s = start.current;
+    if (!s) return;
+    if (!s.moved && Math.abs(e.clientY - s.y) < DRAG_THRESHOLD) return;
+    s.moved = true;
+    setDrag({ from: s.index, to: indexAt(e.clientY) });
+  };
+
+  const onPointerUp = (e: React.PointerEvent, id: string) => {
+    const s = start.current;
+    start.current = null;
+    e.currentTarget.releasePointerCapture(e.pointerId);
+    setDrag(null);
+    if (!s) return;
+    if (!s.moved) {
+      onSelect(id);
+      return;
+    }
+    const to = indexAt(e.clientY);
+    if (to !== s.index) onMove(s.index, to);
+  };
+
   return (
     <div className="projects">
       <div className="section-head">
@@ -29,13 +73,17 @@ export function ProjectList({ projects, activeId, onSelect, onAdd, onRemove }: P
           <Plus size={15} />
         </button>
       </div>
-      <div className="project-items">
-        {projects.map((p) => (
+      <div className="project-items" ref={list}>
+        {projects.map((p, i) => (
           <div
             key={p.id}
-            className={`project-item${p.id === activeId ? " active" : ""}`}
+            className={`project-item${p.id === activeId ? " active" : ""}${drag?.from === i ? " dragging" : ""}${
+              drag && drag.to === i && drag.from !== i ? (drag.to < drag.from ? " drop-before" : " drop-after") : ""
+            }`}
             title={p.path}
-            onClick={() => onSelect(p.id)}
+            onPointerDown={(e) => onPointerDown(e, i)}
+            onPointerMove={onPointerMove}
+            onPointerUp={(e) => onPointerUp(e, p.id)}
           >
             <span className="avatar" style={{ background: avatarColor(p.name) }}>
               {p.name.slice(0, 1).toUpperCase()}

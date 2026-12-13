@@ -24,6 +24,40 @@ export const lspOpen = (root: string, path: string, text: string) => invoke<bool
 export const lspChange = (root: string, path: string, text: string) => invoke<void>("lsp_change", { root, path, text });
 export const lspClose = (root: string, path: string) => invoke<void>("lsp_close", { root, path });
 export const lspList = () => invoke<ServerStatus[]>("lsp_list");
+/** 对某个位置问语言服务(跳转定义、悬停);行列从 0 开始,列按 UTF-16 */
+export const lspRequest = (root: string, path: string, method: string, line: number, character: number) =>
+  invoke<unknown>("lsp_request", { root, path, method, line, character });
+
+type Range = { start: { line: number; character: number } };
+type Location = { uri: string; range: Range };
+type LocationLink = { targetUri: string; targetSelectionRange: Range };
+
+/** 跳转定义的结果(一个、一串、或者 LocationLink)→ 第一个落点;不在本机文件里(jar 包里的库)返回 uri 留着报错 */
+export function firstLocation(result: unknown): { path: string; line: number; col: number } | { uri: string } | null {
+  const list = (Array.isArray(result) ? result : result ? [result] : []) as (Location | LocationLink)[];
+  const first = list[0];
+  if (!first) return null;
+  const uri = "targetUri" in first ? first.targetUri : first.uri;
+  const range = "targetSelectionRange" in first ? first.targetSelectionRange : first.range;
+  if (!uri.startsWith("file:")) return { uri };
+  return { path: uriToPath(uri), line: range.start.line + 1, col: range.start.character };
+}
+
+type MarkedString = string | { language: string; value: string };
+type Hover = { contents: MarkedString | MarkedString[] | { kind: string; value: string } } | null;
+
+/** 悬停结果 → Markdown 文本(各种写法统一),没内容返回空串 */
+export function hoverMarkdown(result: unknown): string {
+  const hover = result as Hover;
+  if (!hover?.contents) return "";
+  const one = (c: MarkedString | { kind: string; value: string }): string => {
+    if (typeof c === "string") return c;
+    if ("language" in c) return "```" + c.language + "\n" + c.value + "\n```";
+    return c.kind === "plaintext" ? "```\n" + c.value + "\n```" : c.value;
+  };
+  const list = Array.isArray(hover.contents) ? hover.contents : [hover.contents];
+  return list.map(one).filter((s) => s.trim()).join("\n\n---\n\n");
+}
 export const lspStop = (key: string) => invoke<void>("lsp_stop", { key });
 export const lspStopRoot = (root: string) => invoke<void>("lsp_stop_root", { root });
 export const openSettings = () => invoke<void>("open_settings");

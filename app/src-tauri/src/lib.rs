@@ -5,11 +5,26 @@ mod lsp;
 mod proc;
 mod pty;
 mod settings;
+mod shell;
 mod store;
+
+use tauri::{Emitter, Manager};
 
 pub fn run() {
     proc::contain_children();
+    shell::sync_context_menu();
     tauri::Builder::default()
+        // 必须第一个注册:再开一个 Kelpad 时把参数(右键菜单传来的文件夹)交给已经开着的这个,自己退出
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+            if let Some(dir) = shell::folder_arg(&args, &cwd) {
+                let _ = app.emit("open-folder", dir);
+            }
+        }))
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .manage(pty::Ptys::default())
         .manage(lsp::Lsps::default())
@@ -33,6 +48,12 @@ pub fn run() {
             git::git_remotes,
             git::open_url,
             lsp::lsp_open,
+            lsp::lsp_request,
+            shell::startup_folder,
+            shell::reveal_in_explorer,
+            shell::path_is_dir,
+            shell::context_menu_enabled,
+            shell::set_context_menu,
             lsp::lsp_change,
             lsp::lsp_close,
             lsp::lsp_list,

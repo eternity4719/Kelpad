@@ -36,6 +36,12 @@ export const ptyResize = (id: number, cols: number, rows: number) =>
   invoke<void>("pty_resize", { id, cols, rows });
 export const ptyKill = (id: number) => invoke<void>("pty_kill", { id });
 
+export const startupFolder = () => invoke<string | null>("startup_folder");
+export const pathIsDir = (path: string) => invoke<boolean>("path_is_dir", { path });
+export const revealInExplorer = (path: string) => invoke<void>("reveal_in_explorer", { path });
+export const contextMenuEnabled = () => invoke<boolean>("context_menu_enabled");
+export const setContextMenu = (enable: boolean, label: string) => invoke<void>("set_context_menu", { enable, label });
+
 export const loadState = () => invoke<string | null>("load_state");
 export const saveState = (json: string) => invoke<void>("save_state", { json });
 

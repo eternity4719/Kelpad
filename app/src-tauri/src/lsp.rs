@@ -111,6 +111,8 @@ struct Server {
     inner: Mutex<Inner>,
     /// 标准错误的最后几行:退出时拿来告诉人为什么(比如「这个版本过期了」)
     stderr_tail: Mutex<VecDeque<String>>,
+    /// 界面发出去、还在等回复的请求(跳转定义、悬停)
+    pending: Mutex<HashMap<i64, std::sync::mpsc::Sender<Value>>>,
 }
 
 const STDERR_LINES: usize = 6;
@@ -231,6 +233,13 @@ fn handle(app: &AppHandle, server: &Arc<Server>, msg: Value) {
             }
             server.set_status(app, Some("ready"), Some(String::new()));
         }
+        // 界面发的请求回来了
+        (None, Some(id)) => {
+            let waiting = id.as_i64().and_then(|n| server.pending.lock().remove(&n));
+            if let Some(tx) = waiting {
+                let _ = tx.send(msg);
+            }
+        }
         _ => {}
     }
 }
@@ -297,6 +306,7 @@ fn start(app: &AppHandle, lsps: &Lsps, root: &str, def: &'static Def) -> Result<
         next_id: AtomicI64::new(INIT_ID + 1),
         inner: Mutex::new(Inner { ready: false, queue: vec![], versions: HashMap::new(), status }),
         stderr_tail: Mutex::new(VecDeque::new()),
+        pending: Mutex::new(HashMap::new()),
     });
     // 先登记再起线程:进程一启动就退出时,等待线程要能找到并摘掉它
     lsps.servers.lock().insert(key, server.clone());
@@ -362,7 +372,9 @@ fn start(app: &AppHandle, lsps: &Lsps, root: &str, def: &'static Def) -> Result<
             "capabilities": {
                 "textDocument": {
                     "synchronization": { "didSave": true, "dynamicRegistration": false },
-                    "publishDiagnostics": { "relatedInformation": false }
+                    "publishDiagnostics": { "relatedInformation": false },
+                    "hover": { "contentFormat": ["markdown", "plaintext"] },
+                    "definition": { "linkSupport": true }
                 },
                 "workspace": { "configuration": true, "workspaceFolders": true },
                 "window": { "workDoneProgress": true }
@@ -443,6 +455,43 @@ pub fn lsp_close(app: AppHandle, lsps: State<'_, Lsps>, root: String, path: Stri
         return;
     }
     server.notify("textDocument/didClose", json!({ "textDocument": { "uri": uri } }));
+}
+
+/// 对文件某个位置发请求(textDocument/definition、textDocument/hover),等回复;行列从 0 开始、列按 UTF-16 算
+#[tauri::command]
+pub async fn lsp_request(
+    app: AppHandle,
+    root: String,
+    path: String,
+    method: String,
+    line: u32,
+    character: u32,
+) -> Result<Value, String> {
+    let lsps = app.state::<Lsps>();
+    let server = server_for(&app, &lsps, &root, &path, false)
+        .ok_or_else(|| crate::tr!("这个文件没有语言服务", "No language server for this file"))?;
+    if !server.inner.lock().ready {
+        return Err(crate::tr!("语言服务还在启动", "The language server is still starting"));
+    }
+    let id = server.next_id.fetch_add(1, Ordering::SeqCst);
+    let (tx, rx) = std::sync::mpsc::channel();
+    server.pending.lock().insert(id, tx);
+    server.send(&json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "method": method,
+        "params": { "textDocument": { "uri": path_to_uri(&path) }, "position": { "line": line, "character": character } }
+    }));
+    let waited = crate::git::blocking(move || {
+        rx.recv_timeout(Duration::from_secs(8)).map_err(|_| crate::tr!("语言服务没有回应", "The language server didn't respond"))
+    })
+    .await;
+    server.pending.lock().remove(&id);
+    let msg = waited?;
+    if let Some(err) = msg.get("error") {
+        return Err(err["message"].as_str().unwrap_or("error").to_owned());
+    }
+    Ok(msg.get("result").cloned().unwrap_or(Value::Null))
 }
 
 #[tauri::command]

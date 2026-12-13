@@ -3,8 +3,12 @@
 // 临时查看的东西(diff、提交详情、搜索、问题列表)一律弹窗,主布局不动
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
-import { baseName, listShells, relativePath, type ShellInfo } from "./lib/api";
+import { baseName, listShells, pathIsDir, relativePath, revealInExplorer, startupFolder, type Entry, type ShellInfo } from "./lib/api";
+import { Copy, FileText, FolderOpen, SquareTerminal } from "lucide-react";
+import { ContextMenu } from "./components/ContextMenu";
 import { absPath, gitDiscard, gitStage, gitUnstage, type Change } from "./lib/git";
 import { lspStopRoot, openSettings, pathKey } from "./lib/lsp";
 import { emptyView, persistSoon, readPersisted, type Persisted, type ProjectView } from "./lib/state";
@@ -113,16 +117,65 @@ export function App() {
 
   // ---------- 项目 ----------
 
+  /** 加一个项目并切过去;已经在列表里就只切过去。选文件夹、拖进窗口、右键菜单「用 Kelpad 打开」都走这里 */
+  const addProjectPath = useCallback(
+    (dir: string) =>
+      update((s) => {
+        const existing = s.projects.find((p) => p.path.toLowerCase() === dir.toLowerCase());
+        if (existing) return { ...s, activeId: existing.id };
+        const p = { id: crypto.randomUUID(), name: baseName(dir), path: dir };
+        return { ...s, projects: [...s.projects, p], activeId: p.id };
+      }),
+    [update],
+  );
+
   const addProject = useCallback(async () => {
     const picked = await open({ directory: true, multiple: false, title: t("选择项目文件夹") });
-    if (typeof picked !== "string") return;
-    update((s) => {
-      const existing = s.projects.find((p) => p.path.toLowerCase() === picked.toLowerCase());
-      if (existing) return { ...s, activeId: existing.id };
-      const p = { id: crypto.randomUUID(), name: baseName(picked), path: picked };
-      return { ...s, projects: [...s.projects, p], activeId: p.id };
+    if (typeof picked === "string") addProjectPath(picked);
+  }, [addProjectPath]);
+
+  // 命令行带了文件夹(右键菜单「用 Kelpad 打开」)、或者已经开着时又被这样打开一次:加成项目
+  const loaded = !!st;
+  useEffect(() => {
+    if (!loaded) return;
+    void startupFolder().then((dir) => dir && addProjectPath(dir));
+    const un = listen<string>("open-folder", ({ payload }) => addProjectPath(payload));
+    return () => void un.then((f) => f());
+  }, [loaded, addProjectPath]);
+
+  const [treeMenu, setTreeMenu] = useState<{ entry: Entry; x: number; y: number } | null>(null);
+
+  // 拖文件夹进窗口加成项目,拖文件进来在代码窗里打开
+  const [dropping, setDropping] = useState(false);
+  const openFileRef = useRef<(path: string) => void>(() => {});
+  useEffect(() => {
+    if (!loaded) return;
+    const un = getCurrentWebview().onDragDropEvent(async ({ payload }) => {
+      if (payload.type === "enter" || payload.type === "over") {
+        setDropping(true);
+        return;
+      }
+      setDropping(false);
+      if (payload.type !== "drop") return;
+      for (const path of payload.paths) {
+        if (await pathIsDir(path)) addProjectPath(path);
+        else openFileRef.current(path);
+      }
     });
-  }, [update]);
+    return () => void un.then((f) => f());
+  }, [loaded, addProjectPath]);
+
+  /** 项目列表拖动排序 */
+  const moveProject = useCallback(
+    (from: number, to: number) =>
+      update((s) => {
+        const projects = [...s.projects];
+        const [moved] = projects.splice(from, 1);
+        projects.splice(to, 0, moved);
+        return { ...s, projects };
+      }),
+    [update],
+  );
 
   const removeProject = useCallback(
     (id: string) => {
@@ -155,6 +208,8 @@ export function App() {
     },
     [updateView],
   );
+
+  openFileRef.current = openFile;
 
   /** 打开文件并跳到某一行(搜索结果、问题列表用) */
   const openAt = useCallback(
@@ -335,6 +390,7 @@ export function App() {
             onSelect={(id) => update((s) => ({ ...s, activeId: id }))}
             onAdd={addProject}
             onRemove={removeProject}
+            onMove={moveProject}
           />
           {project && (
             <FileTree
@@ -347,6 +403,7 @@ export function App() {
               errorFiles={lsp.errorFiles}
               onToggle={toggleDir}
               onOpen={openFile}
+              onMenu={(entry, x, y) => setTreeMenu({ entry, x, y })}
             />
           )}
         </aside>
@@ -378,7 +435,7 @@ export function App() {
                     key={tab.id}
                     id={tab.id}
                     shell={tab.shell}
-                    cwd={owner.path}
+                    cwd={tab.cwd ?? owner.path}
                     slot={slotOf(pt, tab.id, pid === st.activeId)}
                     // 正常退出(敲了 exit)直接关掉标签,出错退出留着让人看输出
                     onExit={(code) => (code === 0 ? terms.close(pid, tab.id) : terms.update(pid, tab.id, { exited: true }))}
@@ -447,6 +504,7 @@ export function App() {
           onActivate={(path) => updateView((v) => ({ ...v, activeFile: path }))}
           onCloseFile={closeFile}
           onOpenFile={openFile}
+          onOpenAt={openAt}
           onHide={closeModal}
           onInfo={setFileInfo}
         />
@@ -529,6 +587,44 @@ export function App() {
         />
       )}
       <Toasts toasts={toasts} onClose={closeToast} />
+      {project && treeMenu && (
+        <ContextMenu
+          x={treeMenu.x}
+          y={treeMenu.y}
+          onClose={() => setTreeMenu(null)}
+          items={[
+            ...(treeMenu.entry.dir
+              ? []
+              : [{ label: t("打开"), icon: <FileText size={14} />, onClick: () => openFile(treeMenu.entry.path) }, "separator" as const]),
+            { label: t("复制路径"), icon: <Copy size={14} />, onClick: () => void navigator.clipboard.writeText(treeMenu.entry.path) },
+            {
+              label: t("复制相对路径"),
+              icon: <Copy size={14} />,
+              onClick: () => void navigator.clipboard.writeText(relativePath(project.path, treeMenu.entry.path).replace(/\\/g, "/")),
+            },
+            "separator",
+            {
+              label: t("在资源管理器中显示"),
+              icon: <FolderOpen size={14} />,
+              onClick: () => void revealInExplorer(treeMenu.entry.path).catch((e) => toast("error", t("在资源管理器中显示"), String(e))),
+            },
+            {
+              label: t("在这里开终端"),
+              icon: <SquareTerminal size={14} />,
+              onClick: () => {
+                const p = treeMenu.entry.path;
+                const dir = treeMenu.entry.dir ? p : p.slice(0, Math.max(p.lastIndexOf("\\"), p.lastIndexOf("/")));
+                terms.open(project.id, undefined, dir);
+              },
+            },
+          ]}
+        />
+      )}
+      {dropping && (
+        <div className="drop-overlay">
+          <div className="drop-hint">{t("松开:文件夹加成项目,文件在代码窗里打开")}</div>
+        </div>
+      )}
     </div>
   );
 }

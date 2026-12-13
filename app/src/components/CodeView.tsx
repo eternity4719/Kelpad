@@ -3,12 +3,23 @@
 import { useEffect, useRef, useState } from "react";
 import { basicSetup } from "codemirror";
 import { EditorSelection, EditorState } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
+import { EditorView, hoverTooltip, keymap } from "@codemirror/view";
 import { lintGutter, setDiagnostics, type Diagnostic } from "@codemirror/lint";
+import { marked } from "marked";
+import DOMPurify from "dompurify";
 import { fileMtime, formatSize, readFile, type FileContent } from "../lib/api";
 import { editorTheme } from "../lib/editorTheme";
 import { languageFor } from "../lib/languages";
-import { lspChange, lspClose, lspOpen, severityName, type LspDiagnostic } from "../lib/lsp";
+import {
+  firstLocation,
+  hoverMarkdown,
+  lspChange,
+  lspClose,
+  lspOpen,
+  lspRequest,
+  severityName,
+  type LspDiagnostic,
+} from "../lib/lsp";
 import { cmPhrases, phraseSlot, relocalize } from "../lib/phrases";
 import { APPEARANCE_EVENT } from "../lib/appearance";
 import { LANG_EVENT, t } from "../lib/i18n";
@@ -29,7 +40,15 @@ type Props = {
   /** Markdown 文件显示渲染后的预览(编辑器留着,只是藏起来) */
   preview: boolean;
   onOpenFile: (path: string) => void;
+  /** 跳转定义:打开文件跳到那一行 */
+  onOpenAt: (path: string, line: number, col: number) => void;
   onInfo: (info: FileInfo) => void;
+};
+
+/** 编辑器里的位置 → LSP 的行列(从 0 开始,列按 UTF-16,JS 字符串本来就是) */
+const lspPos = (view: EditorView, pos: number) => {
+  const line = view.state.doc.lineAt(pos);
+  return { line: line.number - 1, character: pos - line.from };
 };
 
 const POLL_MS = 1500;
@@ -57,7 +76,54 @@ function toCm(view: EditorView, list: LspDiagnostic[]): Diagnostic[] {
   });
 }
 
-export function CodeView({ root, path, name, visible, diagnostics, jump, lspEpoch, preview, onOpenFile, onInfo }: Props) {
+export function CodeView({ root, path, name, visible, diagnostics, jump, lspEpoch, preview, onOpenFile, onOpenAt, onInfo }: Props) {
+  /** 这个文件有没有语言服务在管(没有就不发跳转、悬停请求) */
+  const lspOn = useRef(false);
+  const goto = useRef(onOpenAt);
+  goto.current = onOpenAt;
+  /** 跳转定义时状态栏旁边显示一句提示(在库里、没找到) */
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const gotoDefinition = async (view: EditorView, pos: number) => {
+    if (!lspOn.current) return;
+    const { line, character } = lspPos(view, pos);
+    try {
+      const loc = firstLocation(await lspRequest(root, path, "textDocument/definition", line, character));
+      if (!loc) return flash(t("没找到定义"));
+      if ("uri" in loc) return flash(t("定义在库里,没法打开:{uri}", { uri: loc.uri }));
+      goto.current(loc.path, loc.line, loc.col);
+    } catch (e) {
+      flash(String(e));
+    }
+  };
+
+  const flash = (msg: string) => {
+    setNotice(msg);
+    window.setTimeout(() => setNotice((m) => (m === msg ? null : m)), 3500);
+  };
+
+  // 悬停:问语言服务这个位置是什么,把它给的说明(Markdown)显示成提示框
+  const hover = hoverTooltip(async (view, pos) => {
+    if (!lspOn.current) return null;
+    const { line, character } = lspPos(view, pos);
+    let md = "";
+    try {
+      md = hoverMarkdown(await lspRequest(root, path, "textDocument/hover", line, character));
+    } catch {
+      return null;
+    }
+    if (!md) return null;
+    return {
+      pos,
+      above: true,
+      create: () => {
+        const dom = document.createElement("div");
+        dom.className = "lsp-hover markdown-body";
+        dom.innerHTML = DOMPurify.sanitize(marked.parse(md, { async: false }));
+        return { dom };
+      },
+    };
+  }, { hoverTime: 400 });
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const mtime = useRef(0);
@@ -97,7 +163,7 @@ export function CodeView({ root, path, name, visible, diagnostics, jump, lspEpoc
       mtime.current = c.mtime;
       text.current = c.text;
       info.current = { language: lang?.name ?? t("纯文本"), encoding: c.encoding, lines: c.text.split("\n").length };
-      if (first) void lspOpen(root, path, c.text);
+      if (first) void lspOpen(root, path, c.text).then((ok) => (lspOn.current = ok));
       if (changed) void lspChange(root, path, c.text);
       const v = view.current;
       // 只是修改时间变了、内容一样(git 切回来、保存没改)就不动编辑器
@@ -124,7 +190,7 @@ export function CodeView({ root, path, name, visible, diagnostics, jump, lspEpoc
 
   // 语言服务重启了:把当前内容重新交给它
   useEffect(() => {
-    if (lspEpoch > 0 && text.current !== null) void lspOpen(root, path, text.current);
+    if (lspEpoch > 0 && text.current !== null) void lspOpen(root, path, text.current).then((ok) => (lspOn.current = ok));
   }, [lspEpoch]);
 
   // 第一次读到文本时建编辑器
@@ -140,6 +206,19 @@ export function CodeView({ root, path, name, visible, diagnostics, jump, lspEpoc
           phrases.current.of(cmPhrases()),
           editorTheme,
           lintGutter(),
+          hover,
+          // Ctrl+点击、F12:跳到定义
+          EditorView.domEventHandlers({
+            mousedown: (e, view) => {
+              if (!e.ctrlKey || e.button !== 0) return false;
+              const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
+              if (pos == null) return false;
+              e.preventDefault();
+              void gotoDefinition(view, pos);
+              return true;
+            },
+          }),
+          keymap.of([{ key: "F12", run: (view) => (void gotoDefinition(view, view.state.selection.main.head), true) }]),
           lang ? lang.load() : [],
         ],
       }),
@@ -204,6 +283,7 @@ export function CodeView({ root, path, name, visible, diagnostics, jump, lspEpoc
       {content?.kind === "binary" && <div className="placeholder">{t("二进制文件({size}),不预览", { size: formatSize(content.size) })}</div>}
       {content?.kind === "tooLarge" && <div className="placeholder">{t("文件太大({size}),不打开", { size: formatSize(content.size) })}</div>}
       {preview && content?.kind === "text" && <MarkdownView path={path} text={content.text} onOpenFile={onOpenFile} />}
+      {notice && visible && <div className="code-notice">{notice}</div>}
       <div ref={host} className="cm-host" style={{ display: content?.kind === "text" && !preview ? "block" : "none" }} />
     </div>
   );

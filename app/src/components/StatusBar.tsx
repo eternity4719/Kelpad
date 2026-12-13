@@ -54,7 +54,7 @@ export function StatusBar(p: Props) {
       <div className="status-right">
         {p.file && (
           <>
-            <span className="status-item">{t("{n} 行", { n: p.file.lines })}</span>
+            {p.file.lines >= 0 && <span className="status-item">{t("{n} 行", { n: p.file.lines })}</span>}
             <span className="status-item">{p.file.encoding}</span>
             <span className="status-item">{p.file.language}</span>
           </>
