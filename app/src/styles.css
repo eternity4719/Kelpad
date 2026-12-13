@@ -1969,3 +1969,34 @@ kbd {
   font-size: 12px;
   color: var(--text-faint);
 }
+
+/* ---------- 代码窗:标签放在弹窗标题栏里 ---------- */
+
+.modal-tabs {
+  height: 46px;
+  border-bottom: none;
+  background: transparent;
+  margin-left: -16px;
+}
+
+.modal-tabs .tab {
+  border-right: 1px solid var(--border);
+}
+
+.modal-tabs .tab.active {
+  background: var(--bg);
+}
+
+.code-path {
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modal .editor-body {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: var(--bg);
+}

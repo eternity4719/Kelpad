@@ -15,7 +15,7 @@ import { useLsp } from "./hooks/useLsp";
 import { slotOf, useTerminals } from "./hooks/useTerminals";
 import { useToasts } from "./hooks/useToasts";
 import type { FileInfo, Jump } from "./components/CodeView";
-import { EditorPane } from "./components/EditorPane";
+import { CodeModal } from "./components/CodeModal";
 import { FileTree } from "./components/FileTree";
 import { BranchModal } from "./components/git/BranchModal";
 import { CommitModal } from "./components/git/CommitModal";
@@ -34,6 +34,7 @@ import { Toasts } from "./components/Toasts";
 import { Welcome } from "./components/Welcome";
 
 type ModalState =
+  | { kind: "code" }
   | { kind: "diff"; change: Change }
   | { kind: "commit"; hash: string }
   | { kind: "branches" }
@@ -52,9 +53,10 @@ export function App() {
   const [shells, setShells] = useState<ShellInfo[]>([]);
   const [fileInfo, setFileInfo] = useState<FileInfo | null>(null);
   const [modal, setModal] = useState<ModalState>(null);
+  const modalRef = useRef<ModalState>(null);
+  modalRef.current = modal;
   const [jump, setJump] = useState<{ path: string; jump: Jump } | null>(null);
   const [appearance, setAppearance] = useState<Appearance>(EMPTY_APPEARANCE);
-  const centerRef = useRef<HTMLDivElement>(null);
   const dragBase = useRef(0);
 
   useEffect(() => {
@@ -136,13 +138,16 @@ export function App() {
 
   // ---------- 文件 ----------
 
+  /** 打开文件 = 加进代码窗的标签并弹出代码窗 */
   const openFile = useCallback(
-    (path: string) =>
+    (path: string) => {
       updateView((v) => ({
         ...v,
         openFiles: v.openFiles.includes(path) ? v.openFiles : [...v.openFiles, path],
         activeFile: path,
-      })),
+      }));
+      setModal({ kind: "code" });
+    },
     [updateView],
   );
 
@@ -167,6 +172,11 @@ export function App() {
       }),
     [updateView],
   );
+
+  // 代码窗里最后一个文件关掉了,代码窗也收起来
+  useEffect(() => {
+    if (modal?.kind === "code" && view.openFiles.length === 0) setModal(null);
+  }, [modal?.kind, view.openFiles.length]);
 
   const toggleDir = useCallback(
     (path: string) =>
@@ -275,8 +285,9 @@ export function App() {
         setModal({ kind: "quickOpen" });
         return;
       }
-      if (e.ctrlKey && !e.shiftKey && key === "w" && !inTerminal) {
-        e.preventDefault();
+      // 代码窗开着时 Ctrl+W 关当前文件;没开时不拦(终端里 Ctrl+W 是删一个词)
+      if (e.ctrlKey && !e.shiftKey && key === "w" && modal?.kind === "code") {
+        take();
         if (view.activeFile) closeFile(view.activeFile);
         return;
       }
@@ -285,7 +296,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [project, terms.open, closeFile, view.activeFile, update]);
+  }, [project, terms.open, closeFile, view.activeFile, update, modal?.kind]);
 
   useEffect(() => {
     if (!import.meta.env.PROD) return;
@@ -296,7 +307,15 @@ export function App() {
 
   if (!st) return <div className="app loading" />;
 
-  const closeModal = () => setModal(null);
+  // 关掉弹窗后焦点回到终端,接着敲命令不用再点一下;
+  // 紧接着又开了别的弹窗(先关搜索再开代码窗)就不抢,不然在代码窗里打的字会跑进后面的终端
+  const closeModal = () => {
+    setModal(null);
+    requestAnimationFrame(() => {
+      if (modalRef.current) return;
+      document.querySelector<HTMLTextAreaElement>(".terminal-host:not(.slot-hidden) .xterm-helper-textarea")?.focus();
+    });
+  };
   const toastError = (title: string, detail: string) => toast("error", title, detail);
 
   return (
@@ -329,36 +348,10 @@ export function App() {
           onStart={() => (dragBase.current = st.sidebarWidth)}
           onDrag={(d) => update((s) => ({ ...s, sidebarWidth: clamp(dragBase.current + d, 180, 640) }))}
         />
-        <div className="center" ref={centerRef}>
+        <div className="center">
           {!project && <Welcome onAdd={addProject} />}
-          {project && (
-            <div className="editor-wrap" style={{ flex: `${st.editorRatio} 1 0` }}>
-              <EditorPane
-                key={project.id}
-                root={project.path}
-                openFiles={view.openFiles}
-                activeFile={view.activeFile}
-                diagnostics={lsp.diagnostics}
-                jump={jump}
-                lspEpoch={lsp.epoch}
-                onActivate={(path) => updateView((v) => ({ ...v, activeFile: path }))}
-                onClose={closeFile}
-                onInfo={setFileInfo}
-              />
-            </div>
-          )}
-          {project && (
-            <Splitter
-              direction="horizontal"
-              onStart={() => (dragBase.current = st.editorRatio)}
-              onDrag={(d) => {
-                const h = centerRef.current?.clientHeight ?? 1;
-                update((s) => ({ ...s, editorRatio: clamp(dragBase.current + d / h, 0.12, 0.9) }));
-              }}
-            />
-          )}
-          {/* 终端区一直挂着(没项目时藏起来),里面所有项目的终端都在,只显示当前这个 */}
-          <div className="terminal-wrap" style={{ flex: `${1 - st.editorRatio} 1 0`, display: project ? "flex" : "none" }}>
+          {/* 终端占满中间;终端区一直挂着(没项目时藏起来),里面所有项目的终端都在,只显示当前这个 */}
+          <div className="terminal-wrap" style={{ flex: 1, display: project ? "flex" : "none" }}>
             <TerminalPane
               tabs={termState?.tabs ?? []}
               activeId={termState?.active ?? null}
@@ -420,7 +413,7 @@ export function App() {
       <StatusBar
         path={project?.path ?? null}
         git={git.status}
-        file={view.activeFile ? fileInfo : null}
+        file={modal?.kind === "code" && view.activeFile ? fileInfo : null}
         errors={lsp.counts.errors}
         warnings={lsp.counts.warnings}
         servers={lsp.projectServers}
@@ -432,6 +425,23 @@ export function App() {
         onSettings={() => setModal({ kind: "settings" })}
       />
 
+      {/* 代码窗一直挂着,关掉只是藏起来 */}
+      {project && (
+        <CodeModal
+          key={project.id}
+          open={modal?.kind === "code"}
+          root={project.path}
+          openFiles={view.openFiles}
+          activeFile={view.activeFile}
+          diagnostics={lsp.diagnostics}
+          jump={jump}
+          lspEpoch={lsp.epoch}
+          onActivate={(path) => updateView((v) => ({ ...v, activeFile: path }))}
+          onCloseFile={closeFile}
+          onHide={closeModal}
+          onInfo={setFileInfo}
+        />
+      )}
       {project && modal?.kind === "diff" && (
         <DiffModal
           root={project.path}
@@ -441,8 +451,8 @@ export function App() {
           onUnstage={(c) => void unstage([c]).then(closeModal)}
           onDiscard={(c) => discard([c])}
           onOpenFile={(rel) => {
-            openRel(rel);
             closeModal();
+            openRel(rel);
           }}
         />
       )}
@@ -464,8 +474,8 @@ export function App() {
           root={project.path}
           initial=""
           onOpen={(rel, line, col) => {
-            openAt(absPath(project.path, rel), line, col);
             closeModal();
+            openAt(absPath(project.path, rel), line, col);
           }}
           onClose={closeModal}
         />
@@ -478,8 +488,8 @@ export function App() {
             return { path, rel: relativePath(project.path, path), diags: f.diags };
           })}
           onOpen={(path, line, col) => {
-            openAt(path, line, col);
             closeModal();
+            openAt(path, line, col);
           }}
           onClose={closeModal}
         />

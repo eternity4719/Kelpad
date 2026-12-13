@@ -77,8 +77,9 @@ export function QuickOpen({ root, onOpen, onClose }: Props) {
   const pick = (i: number) => {
     const r = results[i];
     if (!r) return;
-    onOpen(r.path);
+    // 先关自己再开文件:开文件会弹出代码窗,反过来的话代码窗刚弹出就被这里关掉
     onClose();
+    onOpen(r.path);
   };
 
   return (

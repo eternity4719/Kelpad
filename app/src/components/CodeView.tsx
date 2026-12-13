@@ -163,6 +163,8 @@ export function CodeView({ root, path, name, visible, diagnostics, jump, lspEpoc
   useEffect(() => {
     if (!visible) return;
     view.current?.requestMeasure();
+    // 代码窗一弹出就能 Ctrl+F、方向键翻,不用先点一下
+    view.current?.focus();
     if (info.current) onInfo(info.current);
     const check = async () => {
       // 第一次还没读完时不查,免得同一个文件读两遍

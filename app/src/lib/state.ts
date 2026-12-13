@@ -16,8 +16,6 @@ export type Persisted = {
   activeId: string | null;
   views: Record<string, ProjectView>;
   sidebarWidth: number;
-  /** 代码区占中间一栏高度的比例,剩下的给终端 */
-  editorRatio: number;
   gitOpen: boolean;
   gitWidth: number;
   /** 历史看全部分支还是只看当前分支 */
@@ -30,7 +28,6 @@ export const DEFAULT_STATE: Persisted = {
   activeId: null,
   views: {},
   sidebarWidth: 280,
-  editorRatio: 0.58,
   gitOpen: true,
   gitWidth: 340,
   historyAll: false,

@@ -21,6 +21,9 @@ npx tauri build --no-bundle    # 发布版 exe,在 src-tauri/target/release/Kelp
 
 - **主界面布局固定不动;diff、提交详情这类临时查看的内容一律弹窗,看完 Esc 关掉**。
   用户嫌 Zed 把 diff 塞进侧边窗口、看完还要把终端拖回来(2026-12-13)。新加功能先想「这是常驻的还是看一眼就走的」,看一眼的做弹窗。
+- **中间只有终端;看代码也是弹窗**(`CodeModal`,2026-12-13 用户定):顶上标签同时开几个文件,Esc 收起只是藏起来不卸载
+  (文件一直挂在语言服务上、滚动位置不丢)。打开文件的入口(目录树、Ctrl+P、搜索、问题、diff 里的「打开文件」)都是先关当前弹窗再开代码窗,
+  反过来代码窗刚弹出就被关掉;关弹窗后焦点还给终端,紧接着又开了弹窗就不抢。
 - 一个窗口管所有项目,左边项目列表切换,每个项目一套打开的文件和终端;切项目只换显示,终端进程不停。
 - 界面中文。
 
@@ -41,7 +44,7 @@ npx tauri build --no-bundle    # 发布版 exe,在 src-tauri/target/release/Kelp
 - `store.rs`:界面状态整份 JSON 存 `state.json`,格式由前端 `lib/state.ts` 定。
 
 前端 `app/src/`:
-- `App.tsx`:布局、弹窗(`ModalState` 一个联合类型,同时只开一个)、快捷键;所有项目的终端组件一直挂着,只按当前项目和标签显示。
+- `App.tsx`:布局(左栏 / 终端 / Git 面板)、弹窗(`ModalState` 一个联合类型,同时只开一个)、快捷键;所有项目的终端组件一直挂着,只按当前项目和标签显示。
 - `hooks/`:`useGitStatus`(每 3 秒查 status、算目录树标记)、`useLsp`(报错和服务状态)、`useTerminals`(标签、分屏)、`useToasts`。
 - `components/git/`:Git 面板、`DiffView`(并排 / 内联,一边缺失自动内联)、`DiffModal`、`CommitModal`、`BranchModal`、`HistoryList`。
 - `lib/appearance.ts`:字体字号。界面字号用 WebView 整页缩放(`setZoom`,按钮间距一起放大);

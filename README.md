@@ -27,8 +27,8 @@
 <br>
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="Kelpad:左边项目和目录树,中间代码和分屏终端,右边 Git 面板" width="96%">
-  <br><sub>左边切项目、翻目录(改过的文件标了颜色);中间上面看代码,下面是分屏的真终端;右边 Git 面板:改动、提交、分支线历史。</sub>
+  <img src="docs/screenshot.png" alt="Kelpad:左边项目和目录树,中间分屏终端,右边 Git 面板" width="96%">
+  <br><sub>左边切项目、翻目录(改过的文件标了颜色);中间是占满的真终端(这里左右分屏);右边 Git 面板:改动、提交、分支线历史。</sub>
 </p>
 
 ## 🤔 为什么做它
@@ -39,8 +39,8 @@
 | VS Code / IDEA | 能干的事太多,开起来重;而用终端写代码时,大部分功能用不上 |
 | 各种编辑器 | 一个窗口只能放一个项目,切项目就是切窗口;看个 diff 要把面板拖来拖去,看完还得拖回去 |
 
-Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主界面的布局永远不动**:
-diff、提交详情、搜索结果这类看一眼就走的东西都在弹窗里,看完按 <kbd>Esc</kbd>,回来什么都没变。
+Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主界面的布局永远不动**:中间就是终端,
+看代码、diff、提交详情、搜索结果这些看一眼就走的东西都在弹窗里,看完按 <kbd>Esc</kbd>,回来终端还是原样。
 
 ## ✨ 功能
 
@@ -56,6 +56,8 @@ diff、提交详情、搜索结果这类看一眼就走的东西都在弹窗里,
 - <kbd>Ctrl</kbd>+<kbd>P</kbd> 按文件名模糊查找,<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> 全项目搜索(遵守 `.gitignore`,支持正则)
 
 **📄 看代码**
+- 点目录树里的文件(或 <kbd>Ctrl</kbd>+<kbd>P</kbd>、搜索结果、问题列表)弹出代码窗,顶上标签可以同时开几个文件;
+  <kbd>Esc</kbd> 收起,再打开上次那几个文件和滚动位置都还在
 - 30 多种语言高亮:Kotlin、Java、Rust、TypeScript、Python、Go、YAML、TOML、PowerShell……
 - 行号、折叠、<kbd>Ctrl</kbd>+<kbd>F</kbd> 搜索
 - 文件被外面改了(AI 写代码、切分支)自动重读,滚动位置不丢
@@ -94,12 +96,18 @@ diff、提交详情、搜索结果这类看一眼就走的东西都在弹窗里,
 
 <table>
   <tr>
-    <td width="58%"><img src="docs/diff.png" alt="点改动的文件弹出的对比窗"></td>
-    <td width="42%"><img src="docs/lsp.png" alt="语言服务在代码里标出的报错"></td>
+    <td width="50%"><img src="docs/code.png" alt="点文件弹出的代码窗"></td>
+    <td width="50%"><img src="docs/diff.png" alt="点改动的文件弹出的对比窗"></td>
   </tr>
   <tr>
-    <td align="center"><sub>改动对比是弹窗:左右并排、没变的折起来,右上角直接暂存或撤销</sub></td>
-    <td align="center"><sub>语言服务的报错:波浪线 + 行首标记,鼠标放上去看原因</sub></td>
+    <td align="center"><sub>代码窗:顶上标签同时开几个文件,Esc 收起,终端原样在后面</sub></td>
+    <td align="center"><sub>改动对比:左右并排、没变的折起来,右上角直接暂存或撤销</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/lsp.png" alt="语言服务在代码里标出的报错" width="70%"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub>语言服务的报错:波浪线 + 行首标记,鼠标放上去看原因</sub></td>
   </tr>
 </table>
 
@@ -152,7 +160,7 @@ flowchart LR
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>G</kbd> | 打开 / 收起 Git 面板 |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> | 新开一个终端 |
 | <kbd>Ctrl</kbd> + <kbd>,</kbd> | 设置(字体、字号) |
-| <kbd>Ctrl</kbd> + <kbd>W</kbd> | 关闭当前看的文件(焦点不在终端时) |
+| <kbd>Ctrl</kbd> + <kbd>W</kbd> | 代码窗里:关闭当前文件(代码窗没开时留给终端) |
 | <kbd>Ctrl</kbd> + <kbd>F</kbd> | 在代码里搜索 |
 | <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | 在提交信息框里:提交 |
 | <kbd>Esc</kbd> | 关掉弹窗 |
