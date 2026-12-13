@@ -1,9 +1,10 @@
 // 中间:终端标签页。「+」开默认终端,旁边的小箭头选别的(PowerShell 7 / 命令提示符 / Git Bash)。
 // 设置成「和终端同一排标签」时,打开的文件也排在这里(终端标签后面),点了中间显示代码
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronDown, Columns2, FileCode2, Plus, SquareTerminal, X } from "lucide-react";
 import type { ShellInfo } from "../lib/api";
 import { t } from "../lib/i18n";
+import { useClickOutside } from "../hooks/ui";
 
 export type TermTab = {
   id: number;
@@ -61,14 +62,7 @@ export function TerminalPane(props: Props) {
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!menu) return;
-    const close = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
-    };
-    window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
-  }, [menu]);
+  useClickOutside(menuRef, menu, () => setMenu(false));
 
   return (
     <div className="terminal-pane">
@@ -96,26 +90,16 @@ export function TerminalPane(props: Props) {
           </div>
         ))}
         {files.map((f) => (
-          <div
+          <FileTabItem
             key={f.path}
-            className={`tab file-tab${f.path === shownFile ? " active" : ""}`}
+            className="file-tab"
+            icon
+            name={f.name}
             title={f.title}
-            onClick={() => onShowFile?.(f.path)}
-            onAuxClick={(e) => e.button === 1 && onCloseFile?.(f.path)}
-          >
-            <FileCode2 size={13} className="tab-icon" />
-            <span className="tab-name">{f.name}</span>
-            <button
-              className="tab-close"
-              title={t("关闭这个文件 (Ctrl+W)")}
-              onClick={(e) => {
-                e.stopPropagation();
-                onCloseFile?.(f.path);
-              }}
-            >
-              <X size={13} />
-            </button>
-          </div>
+            active={f.path === shownFile}
+            onShow={() => onShowFile?.(f.path)}
+            onClose={() => onCloseFile?.(f.path)}
+          />
         ))}
         <div className="new-term" ref={menuRef}>
           <button className="icon-btn" title={t("新开终端 (Ctrl+Shift+T)")} onClick={() => onNew()}>
@@ -150,6 +134,40 @@ export function TerminalPane(props: Props) {
         </div>
       </div>
       <div className={`terminal-body${splitId !== null ? " split" : ""}`}>{children}</div>
+    </div>
+  );
+}
+
+/** 一个文件标签:点了显示、中键或右边的叉关掉。代码窗顶上那排、「和终端同一排标签」时终端那排共用 */
+export function FileTabItem(p: {
+  name: string;
+  title: string;
+  active: boolean;
+  /** 前面画个文件图标(和终端标签混排时区分) */
+  icon?: boolean;
+  className?: string;
+  onShow: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div
+      className={`tab${p.className ? ` ${p.className}` : ""}${p.active ? " active" : ""}`}
+      title={p.title}
+      onClick={p.onShow}
+      onAuxClick={(e) => e.button === 1 && p.onClose()}
+    >
+      {p.icon && <FileCode2 size={13} className="tab-icon" />}
+      <span className="tab-name">{p.name}</span>
+      <button
+        className="tab-close"
+        title={t("关闭这个文件 (Ctrl+W)")}
+        onClick={(e) => {
+          e.stopPropagation();
+          p.onClose();
+        }}
+      >
+        <X size={13} />
+      </button>
     </div>
   );
 }

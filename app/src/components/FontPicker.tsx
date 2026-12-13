@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { t } from "../lib/i18n";
+import { moveSelection, useClickOutside, useScrollToSelected } from "../hooks/ui";
 
 type Props = {
   value: string | null;
@@ -44,14 +45,7 @@ export function FontPicker({ value, placeholder, fonts, onChange }: Props) {
     return [null, ...matched.slice(0, MAX_SHOWN)];
   }, [fonts, query]);
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
-  }, [open]);
+  useClickOutside(box, open, () => setOpen(false));
 
   // 打开时选中当前值那一项
   useEffect(() => {
@@ -60,9 +54,7 @@ export function FontPicker({ value, placeholder, fonts, onChange }: Props) {
     setSel(Math.max(0, idx));
   }, [open]);
 
-  useEffect(() => {
-    if (open) list.current?.children[sel]?.scrollIntoView({ block: "nearest" });
-  }, [sel, open]);
+  useScrollToSelected(list, sel, open);
 
   const pick = (font: string | null) => {
     onChange(font);
@@ -71,15 +63,13 @@ export function FontPicker({ value, placeholder, fonts, onChange }: Props) {
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    // 收着时按上下键先展开
+    if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
       e.preventDefault();
-      if (!open) {
-        setOpen(true);
-        return;
-      }
-      setSel((s) => Math.max(0, Math.min(items.length - 1, s + (e.key === "ArrowDown" ? 1 : -1))));
+      setOpen(true);
       return;
     }
+    if (moveSelection(e, items.length, setSel)) return;
     if (e.key === "Enter" && open) {
       e.preventDefault();
       pick(items[sel] ?? null);

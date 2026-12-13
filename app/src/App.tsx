@@ -91,6 +91,8 @@ export function App() {
   const view: ProjectView = (project && st?.views[project.id]) || emptyView();
   /** 「和终端同一排标签」时中间显示的文件(null = 显示终端) */
   const shownFile = tabsMode && view.fileShown && view.activeFile ? view.activeFile : null;
+  const shownFileRef = useRef(shownFile);
+  shownFileRef.current = shownFile;
 
   const { toasts, toast, close: closeToast } = useToasts();
   const git = useGitStatus(root);
@@ -184,6 +186,7 @@ export function App() {
   }, [loaded, addProjectPath]);
 
   const [treeMenu, setTreeMenu] = useState<{ entry: Entry; x: number; y: number } | null>(null);
+  const openTreeMenu = useCallback((entry: Entry, x: number, y: number) => setTreeMenu({ entry, x, y }), []);
 
   // 拖文件夹进窗口加成项目,拖文件进来在代码窗里打开
   const [dropping, setDropping] = useState(false);
@@ -305,30 +308,30 @@ export function App() {
 
   // ---------- Git 操作(面板和 diff 弹窗共用) ----------
 
-  const stage = useCallback(
-    async (changes: Change[]) => {
+  const toggleGit = useCallback(() => update((s) => ({ ...s, gitOpen: !s.gitOpen })), [update]);
+
+  /** 跑一个 git 操作,失败弹提示,完了刷新状态 */
+  const runGit = useCallback(
+    async (failTitle: string, op: (root: string) => Promise<unknown>) => {
       if (!root) return;
       try {
-        await gitStage(root, changes.map((c) => c.path));
+        await op(root);
       } catch (e) {
-        toast("error", t("暂存失败"), String(e));
+        toast("error", failTitle, String(e));
       }
       git.refresh();
     },
     [root, toast, git.refresh],
   );
 
+  const stage = useCallback(
+    (changes: Change[]) => runGit(t("暂存失败"), (r) => gitStage(r, changes.map((c) => c.path))),
+    [runGit],
+  );
+
   const unstage = useCallback(
-    async (changes: Change[]) => {
-      if (!root) return;
-      try {
-        await gitUnstage(root, changes.map((c) => c.path));
-      } catch (e) {
-        toast("error", t("取消暂存失败"), String(e));
-      }
-      git.refresh();
-    },
-    [root, toast, git.refresh],
+    (changes: Change[]) => runGit(t("取消暂存失败"), (r) => gitUnstage(r, changes.map((c) => c.path))),
+    [runGit],
   );
 
   const discard = useCallback(
@@ -394,7 +397,7 @@ export function App() {
       }
       if (e.ctrlKey && e.shiftKey && key === "g") {
         take();
-        update((s) => ({ ...s, gitOpen: !s.gitOpen }));
+        toggleGit();
         return;
       }
       if (e.ctrlKey && !e.shiftKey && key === ",") {
@@ -445,7 +448,8 @@ export function App() {
   const closeModal = () => {
     setModal(null);
     requestAnimationFrame(() => {
-      if (modalRef.current) return;
+      // 紧接着又开了弹窗、或者中间显示的是文件(「和终端同一排标签」,代码自己拿焦点)就不抢
+      if (modalRef.current || shownFileRef.current) return;
       document.querySelector<HTMLTextAreaElement>(".terminal-host:not(.slot-hidden) .xterm-helper-textarea")?.focus();
     });
   };
@@ -493,7 +497,7 @@ export function App() {
               gitDirs={git.dirs}
               onToggle={toggleDir}
               onOpen={openFile}
-              onMenu={(entry, x, y) => setTreeMenu({ entry, x, y })}
+              onMenu={openTreeMenu}
             />
           )}
         </aside>
@@ -572,6 +576,8 @@ export function App() {
             />
             <aside className="git-side" style={{ width: st.gitWidth }}>
               <GitPanel
+                // 每个项目一份:切项目时写了一半的提交信息、历史列表不串到别的项目
+                key={project.id}
                 root={project.path}
                 status={git.status}
                 refresh={git.refresh}
@@ -607,7 +613,7 @@ export function App() {
         file={(modal?.kind === "code" || shownFile) && view.activeFile ? fileInfo : null}
         gitOpen={st.gitOpen}
         onBranches={() => setModal({ kind: "branches" })}
-        onToggleGit={() => update((s) => ({ ...s, gitOpen: !s.gitOpen }))}
+        onToggleGit={toggleGit}
         onSettings={() => setModal({ kind: "settings" })}
       />
 

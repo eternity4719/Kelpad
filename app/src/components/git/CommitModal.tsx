@@ -4,6 +4,7 @@ import { Copy } from "lucide-react";
 import { fullTime, gitCommitDetail, gitVersions, type CommitDetail, type Versions } from "../../lib/git";
 import { baseName } from "../../lib/api";
 import { Modal } from "../Modal";
+import { useCopy } from "../../hooks/ui";
 import { t } from "../../lib/i18n";
 import { DiffView } from "./DiffView";
 
@@ -14,25 +15,36 @@ export function CommitModal({ root, hash, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState(0);
   const [versions, setVersions] = useState<Versions | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, copy] = useCopy();
 
   useEffect(() => {
+    let alive = true;
     gitCommitDetail(root, hash)
       .then((d) => {
+        if (!alive) return;
         setDetail(d);
         setSelected(0);
       })
-      .catch((e) => setError(String(e)));
+      .catch((e) => alive && setError(String(e)));
+    return () => {
+      alive = false;
+    };
   }, [root, hash]);
 
   const file = detail?.files[selected];
 
   useEffect(() => {
     if (!file) return;
+    // 上下键快速翻文件时,前一个文件的内容晚回来不能盖掉当前这个;换了文件也清掉上一个的报错
+    let alive = true;
     setVersions(null);
+    setError(null);
     gitVersions(root, file.path, file.orig, hash)
-      .then(setVersions)
-      .catch((e) => setError(String(e)));
+      .then((v) => alive && setVersions(v))
+      .catch((e) => alive && setError(String(e)));
+    return () => {
+      alive = false;
+    };
   }, [root, hash, file]);
 
   // 上下键在文件列表里移动
@@ -50,11 +62,7 @@ export function CommitModal({ root, hash, onClose }: Props) {
   const [subject, ...rest] = (detail?.body ?? "").split("\n");
   const body = rest.join("\n").trim();
 
-  const copyHash = () => {
-    void navigator.clipboard.writeText(hash);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1200);
-  };
+  const copyHash = () => void copy(hash);
 
   const title = (
     <span className="diff-title">

@@ -18,7 +18,7 @@ type Props = {
 /** 名字首字母配个固定颜色,一眼认出是哪个项目 */
 const PALETTE = ["#34d399", "#60a5fa", "#f472b6", "#fbbf24", "#a78bfa", "#f87171", "#22d3ee", "#fb923c"];
 
-export function avatarColor(name: string): string {
+function avatarColor(name: string): string {
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return PALETTE[h % PALETTE.length];

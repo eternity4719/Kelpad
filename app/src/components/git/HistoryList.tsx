@@ -1,5 +1,5 @@
 // 提交历史:左边分支线,右边提交说明、分支标签、作者和时间。点一条弹出提交详情
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { buildGraph, LANE_COLORS, type GraphRow } from "../../lib/graph";
 import { relativeTime, type Commit } from "../../lib/git";
 import { t } from "../../lib/i18n";
@@ -37,7 +37,8 @@ function RefBadge({ name }: { name: string }) {
   return <span className={`ref ref-${kind}${head ? " ref-head" : ""}`}>{label.replace(/^tag: /, "")}</span>;
 }
 
-export function HistoryList({ commits, onOpen }: { commits: Commit[]; onOpen: (hash: string) => void }) {
+/** memo:在提交信息框里打字时 Git 面板每个字都重渲染,几百条历史和分支线不用跟着重画 */
+export const HistoryList = memo(function HistoryList({ commits, onOpen }: { commits: Commit[]; onOpen: (hash: string) => void }) {
   const { rows, maxLanes } = useMemo(() => buildGraph(commits), [commits]);
   const width = PAD * 2 + (Math.min(maxLanes, 10) - 1) * LANE;
 
@@ -67,4 +68,4 @@ export function HistoryList({ commits, onOpen }: { commits: Commit[]; onOpen: (h
       ))}
     </div>
   );
-}
+});

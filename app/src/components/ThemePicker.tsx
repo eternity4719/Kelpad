@@ -5,6 +5,8 @@ import { Check, Moon, Sun } from "lucide-react";
 import { Modal } from "./Modal";
 import { applyTheme, THEMES, themeById } from "../lib/themes";
 import { t } from "../lib/i18n";
+import { moveSelection, useScrollToSelected } from "../hooks/ui";
+import type { Theme } from "../lib/themes";
 
 type Props = {
   /** 现在用的主题 id(null = 默认) */
@@ -32,9 +34,7 @@ export function ThemePicker({ current, onPick, onClose }: Props) {
     if (hovered) applyTheme(hovered.id);
   }, [hovered?.id]);
 
-  useEffect(() => {
-    list.current?.children[sel]?.scrollIntoView({ block: "nearest" });
-  }, [sel]);
+  useScrollToSelected(list, sel);
 
   // 关掉(Esc、点外面)没选:换回原来的
   useEffect(
@@ -67,14 +67,7 @@ export function ThemePicker({ current, onPick, onClose }: Props) {
             setSel(0);
           }}
           onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setSel((s) => Math.min(results.length - 1, s + 1));
-            }
-            if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setSel((s) => Math.max(0, s - 1));
-            }
+            if (moveSelection(e, results.length, setSel)) return;
             if (e.key === "Enter") pick(sel);
           }}
         />
@@ -88,11 +81,7 @@ export function ThemePicker({ current, onPick, onClose }: Props) {
             >
               {th.dark ? <Moon size={14} /> : <Sun size={14} />}
               <span className="theme-name">{th.name}</span>
-              <span className="theme-swatches">
-                {[th.palette.bg, th.palette.accent, th.palette.magenta, th.palette.green, th.palette.blue].map((c, k) => (
-                  <i key={k} style={{ background: c }} />
-                ))}
-              </span>
+              <ThemeSwatches theme={th} />
               {th.id === currentId && <Check size={14} className="theme-current" />}
             </div>
           ))}
@@ -100,5 +89,17 @@ export function ThemePicker({ current, onPick, onClose }: Props) {
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** 主题的几个代表色:底色、强调色、品红、绿、蓝(设置里的主题按钮、主题列表共用) */
+export function ThemeSwatches({ theme }: { theme: Theme }) {
+  const p = theme.palette;
+  return (
+    <span className="theme-swatches">
+      {[p.bg, p.accent, p.magenta, p.green, p.blue].map((c, k) => (
+        <i key={k} style={{ background: c }} />
+      ))}
+    </span>
   );
 }

@@ -5,6 +5,7 @@ import { Check, Copy, ExternalLink, Globe } from "lucide-react";
 import { gitRemotes, openUrl, webUrlOf, type Remote } from "../../lib/git";
 import { t } from "../../lib/i18n";
 import { Modal } from "../Modal";
+import { useCopy } from "../../hooks/ui";
 
 type Props = {
   root: string;
@@ -15,13 +16,9 @@ type Props = {
 };
 
 function UrlRow({ label, url, onError }: { label?: string; url: string; onError: Props["onError"] }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, copyText] = useCopy();
   const web = webUrlOf(url);
-  const copy = () => {
-    void navigator.clipboard.writeText(url);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1200);
-  };
+  const copy = () => void copyText(url);
   return (
     <div className="remote-url">
       {label && <span className="dim small remote-url-label">{label}</span>}

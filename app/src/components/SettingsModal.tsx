@@ -10,6 +10,8 @@ import { contextMenuEnabled, setContextMenu } from "../lib/api";
 import { call, IS_TAURI } from "../lib/ipc";
 import { themeById } from "../lib/themes";
 import { Modal } from "./Modal";
+import { ThemeSwatches } from "./ThemePicker";
+import { useCopy } from "../hooks/ui";
 
 type Props = {
   initial: Appearance;
@@ -49,7 +51,7 @@ export function SettingsModal({ initial, onChange, onError, onPickTheme, onClose
 
   /** MCP 服务:地址和口令(拼接入命令用);url 为空就是没起来 */
   const [mcp, setMcp] = useState<{ url: string | null; token: string; error: string | null } | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, copy] = useCopy();
 
   useEffect(() => {
     void listFonts().then(setFonts);
@@ -58,7 +60,7 @@ export function SettingsModal({ initial, onChange, onError, onPickTheme, onClose
       // 桌面版单独听本机一个端口;网页版挂在自己地址的 /mcp 下
       const url = IS_TAURI ? (info.port ? `http://127.0.0.1:${info.port}/mcp` : null) : `${location.origin}/mcp`;
       setMcp({ url, token: info.token, error: info.error });
-    });
+    }).catch((e) => setMcp({ url: null, token: "", error: String(e) }));
   }, []);
 
   const update = (next: Appearance) => {
@@ -98,11 +100,7 @@ export function SettingsModal({ initial, onChange, onError, onPickTheme, onClose
           <button className="theme-button" onClick={onPickTheme}>
             {theme.dark ? <Moon size={14} /> : <Sun size={14} />}
             <span>{theme.name}</span>
-            <span className="theme-swatches">
-              {[theme.palette.bg, theme.palette.accent, theme.palette.magenta, theme.palette.green, theme.palette.blue].map((c, k) => (
-                <i key={k} style={{ background: c }} />
-              ))}
-            </span>
+            <ThemeSwatches theme={theme} />
             <ChevronRight size={14} />
           </button>
         </div>
@@ -220,7 +218,7 @@ export function SettingsModal({ initial, onChange, onError, onPickTheme, onClose
             onClick={() => {
               if (!mcp?.url) return;
               const cmd = `claude mcp add --transport http --scope user kelpad ${mcp.url} --header "Authorization: Bearer ${mcp.token}"`;
-              void navigator.clipboard.writeText(cmd).then(() => setCopied(true));
+              void copy(cmd);
             }}
           >
             <Copy size={13} /> {copied ? t("已复制,到终端里粘贴执行") : t("复制接入命令")}

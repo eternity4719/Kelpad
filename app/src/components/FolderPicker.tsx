@@ -16,16 +16,23 @@ export function FolderPicker({ onPick, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // 连点几层时,前面那层的列表晚回来不能盖掉现在这层
+    let alive = true;
     setInput(dir);
     listDir(dir)
       .then((list) => {
+        if (!alive) return;
         setDirs(list.filter((e) => e.dir));
         setError(null);
       })
       .catch((e) => {
+        if (!alive) return;
         setDirs([]);
         setError(String(e));
       });
+    return () => {
+      alive = false;
+    };
   }, [dir]);
 
   const cut = lastSep(dir.replace(/[\\/]+$/, ""));

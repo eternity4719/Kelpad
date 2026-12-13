@@ -34,6 +34,9 @@ export function ImageView({ path, visible, onInfo }: Props) {
     if (visible && size) onInfo({ language: t("图片"), encoding: `${size.w} × ${size.h}`, lines: -1 });
   }, [visible, size]);
 
+  // 文件变了重新试:刚才打不开的(写到一半、格式坏了)重新生成后要能显示出来
+  useEffect(() => setError(false), [mtime]);
+
   // 修改时间拼进地址,文件变了浏览器就不用旧缓存
   const url = fileUrl(path);
   const src = `${url}${url.includes("?") ? "&" : "?"}v=${mtime ?? 0}`;

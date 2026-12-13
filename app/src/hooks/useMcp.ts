@@ -39,7 +39,7 @@ export function useMcp(ctx: McpContext) {
       listen<Request>("mcp-request", (req) => {
         // 网页版每个开着的页面都收得到:只让正在看的那个做,不然开几个页面就开几个终端
         if (!IS_TAURI && document.visibilityState !== "visible") return;
-        run(ref.current, req.tool, req.args ?? {}).then(
+        run(ref, req.tool, req.args ?? {}).then(
           (result) => void call("mcp_reply", { id: req.id, ok: true, result }),
           (err) => void call("mcp_reply", { id: req.id, ok: false, result: String(err) }),
         );
@@ -56,7 +56,9 @@ function ownerOf(ctx: McpContext, id: number): string | undefined {
   return Object.entries(ctx.terms).find(([, t]) => t.tabs.some((x) => x.id === id))?.[0];
 }
 
-async function run(ctx: McpContext, tool: string, a: Record<string, unknown>): Promise<unknown> {
+/** ctx 每次现取:等完后端(查路径)回来,项目列表、终端可能已经变了,用调用进来那一刻的会认错、加重 */
+async function run(ref: { current: McpContext }, tool: string, a: Record<string, unknown>): Promise<unknown> {
+  let ctx = ref.current;
   switch (tool) {
     case "list_projects":
       return ctx.projects.map((p) => ({ name: p.name, path: p.path, shown: p.id === ctx.activeId }));
@@ -64,13 +66,14 @@ async function run(ctx: McpContext, tool: string, a: Record<string, unknown>): P
     case "open_project": {
       const path = str(a.path, "path");
       if (!(await pathIsDir(path))) throw `not a folder: ${path}`;
-      ctx.ensureProject(path, true);
+      ref.current.ensureProject(path, true);
       return `opened ${path}`;
     }
 
     case "open_file": {
       const path = str(a.path, "path");
       if ((await fileMtime(path)) == null) throw `no such file: ${path}`;
+      ctx = ref.current;
       const p = projectOf(ctx, path);
       if (!p) throw `${path} is not inside any open project; call open_project first`;
       ctx.ensureProject(p.path, true);
@@ -94,6 +97,7 @@ async function run(ctx: McpContext, tool: string, a: Record<string, unknown>): P
     case "new_terminal": {
       const project = str(a.project, "project");
       if (!(await pathIsDir(project))) throw `not a folder: ${project}`;
+      ctx = ref.current;
       const pid = ctx.ensureProject(project, false);
       const title = typeof a.title === "string" && a.title.trim() ? a.title.trim() : undefined;
       const id = ctx.openTerminal(pid, title);

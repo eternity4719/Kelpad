@@ -2,7 +2,7 @@
 // Esc 关掉只是藏起来,编辑器留着(再打开时滚动位置还在)。
 // Markdown、HTML 文件默认显示预览,右上角切源码
 import { useEffect, useState } from "react";
-import { Code2, Eye, X } from "lucide-react";
+import { Code2, Eye } from "lucide-react";
 import { baseName, relativePath } from "../lib/api";
 import { CodeView, type FileInfo, type Jump } from "./CodeView";
 import { isMarkdown } from "./MarkdownView";
@@ -12,6 +12,7 @@ import { isHtml } from "./HtmlView";
 const hasPreview = (path: string) => isMarkdown(path) || isHtml(path);
 import { ImageView, isImage } from "./ImageView";
 import { Modal } from "./Modal";
+import { FileTabItem } from "./TerminalPane";
 import { t } from "../lib/i18n";
 
 type Props = {
@@ -58,29 +59,16 @@ export function CodeModal(p: Props) {
 
   const tabs = (
     <div className="tabs modal-tabs">
-      {p.openFiles.map((path) => {
-        return (
-          <div
-            key={path}
-            className={`tab${path === active ? " active" : ""}`}
-            title={relativePath(p.root, path)}
-            onClick={() => p.onActivate(path)}
-            onAuxClick={(e) => e.button === 1 && p.onCloseFile(path)}
-          >
-            <span className="tab-name">{baseName(path)}</span>
-            <button
-              className="tab-close"
-              title={t("关闭这个文件 (Ctrl+W)")}
-              onClick={(e) => {
-                e.stopPropagation();
-                p.onCloseFile(path);
-              }}
-            >
-              <X size={13} />
-            </button>
-          </div>
-        );
-      })}
+      {p.openFiles.map((path) => (
+        <FileTabItem
+          key={path}
+          name={baseName(path)}
+          title={relativePath(p.root, path)}
+          active={path === active}
+          onShow={() => p.onActivate(path)}
+          onClose={() => p.onCloseFile(path)}
+        />
+      ))}
     </div>
   );
 

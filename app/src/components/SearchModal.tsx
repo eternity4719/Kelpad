@@ -47,8 +47,11 @@ export function SearchModal({ root, initial, onOpen, onClose }: Props) {
   useEffect(() => {
     lastQuery = query;
     if (query.trim().length < 2) {
+      // 还在路上的那次作废:不然删到一个字后,前面那次的结果晚回来又显示出来、转圈也停不了
+      seq.current++;
       setResult(null);
       setError(null);
+      setLoading(false);
       return;
     }
     const my = ++seq.current;

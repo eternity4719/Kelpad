@@ -72,7 +72,8 @@ type WsMsg =
   | { type: "error"; id: number; message: string };
 
 const eventHandlers = new Map<string, Set<(payload: unknown) => void>>();
-const ptyHandlers = new Map<number, (e: unknown) => void>();
+/** 终端 id → 收它输出的回调,以及它开在哪条连接上(终端归连接,连接断了只结束它自己的) */
+const ptyHandlers = new Map<number, { handler: (e: unknown) => void; socket: WebSocket }>();
 let socket: WebSocket | null = null;
 let queue: string[] = [];
 
@@ -86,16 +87,21 @@ function ws(): WebSocket {
   s.onmessage = (ev) => {
     const msg = JSON.parse(ev.data as string) as WsMsg;
     if (msg.type === "event") eventHandlers.get(msg.name)?.forEach((h) => h(msg.payload));
-    if (msg.type === "pty") ptyHandlers.get(msg.id)?.(msg.event);
+    if (msg.type === "pty") ptyHandlers.get(msg.id)?.handler(msg.event);
     if (msg.type === "error") {
       const bytes = new TextEncoder().encode(`\r\n${msg.message}\r\n`);
-      ptyHandlers.get(msg.id)?.({ kind: "data", b64: btoa(String.fromCharCode(...bytes)) });
+      ptyHandlers.get(msg.id)?.handler({ kind: "data", b64: btoa(String.fromCharCode(...bytes)) });
     }
   };
-  // 断了(服务器重启、网络抖)终端已经被结束了,告诉每个终端「退出了」;事件下次用到时重连
+  // 断了(服务器重启、网络抖)这条连接上的终端已经被结束了,告诉它们「退出了」;事件下次用到时重连。
+  // 只管自己的:旧连接的关闭晚到时,可能已经换上新连接、新连接上也开了终端
   s.onclose = () => {
-    for (const h of ptyHandlers.values()) h({ kind: "exit", code: -1 });
-    ptyHandlers.clear();
+    for (const [id, p] of ptyHandlers) {
+      if (p.socket !== s) continue;
+      ptyHandlers.delete(id);
+      p.handler({ kind: "exit", code: -1 });
+    }
+    if (socket !== s) return;
     socket = null;
     if (eventHandlers.size > 0) setTimeout(ws, 2000);
   };
@@ -140,11 +146,12 @@ export async function ptySpawn(
     channel.onmessage = onEvent;
     return invoke<void>("pty_spawn", { id, shell, cwd, cols, rows, onEvent: channel });
   }
-  ptyHandlers.set(id, (e) => {
+  const handler = (e: unknown) => {
     const ev = e as PtyEvent;
     if (ev.kind === "exit") ptyHandlers.delete(id);
     onEvent(ev);
-  });
+  };
+  ptyHandlers.set(id, { handler, socket: ws() });
   wsSend({ op: "spawn", id, shell, cwd, cols, rows });
 }
 
@@ -188,6 +195,31 @@ export function showWindowWhenPainted() {
       void w.show().then(() => w.setFocus());
     }),
   );
+}
+
+/**
+ * 关窗口、关网页前最后存一次(界面状态攒半秒才写,刚改完就关会丢)。
+ * 桌面版拦下关窗口,存完再关;网页版在 pagehide 里用 keepalive 发,页面没了请求也照样发完
+ */
+export function onExit(save: () => { cmd: string; args: Record<string, unknown> } | null) {
+  if (IS_TAURI) {
+    void getCurrentWindow().onCloseRequested(async () => {
+      const req = save();
+      // 存失败也照常关,别把窗口卡住
+      if (req) await invoke("call", req).catch(() => {});
+    });
+    return;
+  }
+  window.addEventListener("pagehide", () => {
+    const req = save();
+    if (!req) return;
+    void fetch(`/api/call/${req.cmd}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(req.args),
+      keepalive: true,
+    }).catch(() => {});
+  });
 }
 
 export function setWindowTitle(title: string) {

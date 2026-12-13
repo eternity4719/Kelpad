@@ -11,12 +11,15 @@ export function useGitStatus(root: string | null) {
   const current = useRef(root);
   current.current = root;
   const lastJson = useRef("");
+  /** 每次查加一:做完操作马上查和定时查撞在一起时,先发出去的晚回来不能盖掉后发的 */
+  const seq = useRef(0);
 
   const refresh = useCallback(() => {
     if (!root) return;
+    const mine = ++seq.current;
     gitStatus(root)
       .then((s) => {
-        if (current.current !== root) return;
+        if (current.current !== root || mine !== seq.current) return;
         const json = JSON.stringify(s);
         // 没变就不触发重渲染
         if (json === lastJson.current) return;
@@ -24,7 +27,7 @@ export function useGitStatus(root: string | null) {
         setStatus(s);
       })
       .catch(() => {
-        if (current.current === root) setStatus(null);
+        if (current.current === root && mine === seq.current) setStatus(null);
       });
   }, [root]);
 

@@ -24,7 +24,8 @@ export function useStatusLine(root: string | null, projectName: string | null, f
       try {
         const r = await call<Result>("statusline", { root, input: { project: { name: projectName, path: root }, file } });
         if (stopped) return;
-        setState(r ? { text: r.text, error: r.error } : null);
+        // 内容没变(大多数时候)就不换对象,状态栏和整个界面不跟着重渲染
+        setState((old) => (r ? (old?.text === r.text && old?.error === r.error ? old : { text: r.text, error: r.error }) : null));
         if (r) next = r.interval * 1000;
       } catch {
         if (stopped) return;

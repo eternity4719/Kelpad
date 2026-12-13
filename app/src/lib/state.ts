@@ -1,5 +1,6 @@
 // 跨重启保留的界面状态,整份存成 JSON(Rust 端只管读写文件)
 import { loadState, saveState } from "./api";
+import { onExit } from "./ipc";
 
 export type Project = { id: string; name: string; path: string };
 
@@ -44,9 +45,24 @@ export async function readPersisted(): Promise<Persisted> {
 }
 
 let timer: number | undefined;
+/** 攒着还没写的那份 */
+let pending: Persisted | null = null;
 
 /** 改动频繁(拖分隔条、展开目录),攒半秒写一次 */
 export function persistSoon(state: Persisted) {
+  pending = state;
   window.clearTimeout(timer);
-  timer = window.setTimeout(() => void saveState(JSON.stringify(state)), 500);
+  timer = window.setTimeout(() => {
+    pending = null;
+    void saveState(JSON.stringify(state));
+  }, 500);
 }
+
+// 关窗口、关网页时把还没写的那份写掉
+onExit(() => {
+  if (!pending) return null;
+  window.clearTimeout(timer);
+  const json = JSON.stringify(pending);
+  pending = null;
+  return { cmd: "save_state", args: { json } };
+});

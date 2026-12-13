@@ -1,5 +1,5 @@
 // 侧栏下半:当前项目的目录树。展开时才读那一层;窗口切回来、或每隔几秒,重读已展开的目录(cc 新建的文件会冒出来)
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, File, FileCode, FileJson, FileText, Folder, FolderOpen, Image, RefreshCw } from "lucide-react";
 import { listDir, type Entry } from "../lib/api";
 import { t } from "../lib/i18n";
@@ -36,7 +36,8 @@ function FileIcon({ name }: { name: string }) {
   return <File size={15} className="fi" />;
 }
 
-export function FileTree({ root, rootName, expanded, activeFile, gitMarks, gitDirs, onToggle, onOpen, onMenu }: Props) {
+/** memo:终端输出改标题、状态栏刷新这些都会让整个界面重渲染,目录树的东西没变就不跟着重画 */
+export const FileTree = memo(function FileTree({ root, rootName, expanded, activeFile, gitMarks, gitDirs, onToggle, onOpen, onMenu }: Props) {
   const menu = (e: React.MouseEvent, entry: Entry) => {
     e.preventDefault();
     onMenu(entry, e.clientX, e.clientY);
@@ -144,4 +145,4 @@ export function FileTree({ root, rootName, expanded, activeFile, gitMarks, gitDi
       </div>
     </div>
   );
-}
+});

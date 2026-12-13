@@ -16,12 +16,20 @@ export type ProjectTerms = {
 
 const EMPTY: ProjectTerms = { tabs: [], active: null, split: null, focused: null };
 
+/** 字段值比较:状态这种小对象按内容比 */
+const sameValue = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
 export function useTerminals(shells: ShellInfo[]) {
   const [terms, setTerms] = useState<Record<string, ProjectTerms>>({});
   const nextId = useRef(1);
 
   const patch = useCallback((pid: string, fn: (t: ProjectTerms) => ProjectTerms) => {
-    setTerms((prev) => ({ ...prev, [pid]: fn(prev[pid] ?? EMPTY) }));
+    setTerms((prev) => {
+      const old = prev[pid] ?? EMPTY;
+      const next = fn(old);
+      // 没变就返回原对象,React 跳过这次重渲染
+      return next === old ? prev : { ...prev, [pid]: next };
+    });
   }, []);
 
   const makeTab = useCallback(
@@ -90,9 +98,15 @@ export function useTerminals(shells: ShellInfo[]) {
     [patch],
   );
 
+  /** 改一个标签的字段;值都没变(终端标题这类每次输出都可能重设一遍)就原样返回,不触发整个界面重渲染 */
   const update = useCallback(
     (pid: string, id: number, change: Partial<TermTab>) =>
-      patch(pid, (t) => ({ ...t, tabs: t.tabs.map((x) => (x.id === id ? { ...x, ...change } : x)) })),
+      patch(pid, (t) => {
+        const tab = t.tabs.find((x) => x.id === id);
+        const keys = Object.keys(change) as (keyof TermTab)[];
+        if (!tab || keys.every((k) => sameValue(tab[k], change[k]))) return t;
+        return { ...t, tabs: t.tabs.map((x) => (x === tab ? { ...x, ...change } : x)) };
+      }),
     [patch],
   );
 

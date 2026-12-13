@@ -1,17 +1,19 @@
 // Ctrl+P 快速打开:输几个字母模糊匹配文件名,上下键选、回车打开
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "./Modal";
 import { lastSep, listFiles } from "../lib/api";
 import { t } from "../lib/i18n";
+import { moveSelection, useScrollToSelected } from "../hooks/ui";
 
 type Props = { root: string; onOpen: (rel: string) => void; onClose: () => void };
 
 const MAX_SHOWN = 60;
 
+/** 文件列表读回来时算好一次:小写、文件名从哪开始。几万个文件每按一个键都重算一遍会卡 */
+type Prepared = { path: string; lower: string; nameStart: number };
+
 /** 从 start 开始按子序列匹配:连续、在词首(大写、分隔符后)的命中加分;匹配不上返回 null */
-function matchFrom(path: string, q: string, start: number): { score: number; marks: number[] } | null {
-  const p = path.toLowerCase();
-  const nameStart = lastSep(p) + 1;
+function matchFrom({ path, lower: p, nameStart }: Prepared, q: string, start: number): { score: number; marks: number[] } | null {
   let s = 0;
   let pi = start;
   let prev = -2;
@@ -31,13 +33,12 @@ function matchFrom(path: string, q: string, start: number): { score: number; mar
   return { score: s - p.length * 0.02, marks };
 }
 
-/** 先只在文件名里找,找全了分更高;找不全再在整条路径里找 */
-function score(path: string, query: string): { score: number; marks: number[] } | null {
-  const q = query.toLowerCase().replace(/\s+/g, "");
+/** 先只在文件名里找,找全了分更高;找不全再在整条路径里找。q 已经是小写、去掉空白的 */
+function score(f: Prepared, q: string): { score: number; marks: number[] } | null {
   if (!q) return { score: 0, marks: [] };
-  const inName = matchFrom(path, q, lastSep(path) + 1);
+  const inName = matchFrom(f, q, f.nameStart);
   if (inName) return { score: inName.score + 20, marks: inName.marks };
-  return matchFrom(path, q, 0);
+  return matchFrom(f, q, 0);
 }
 
 function Highlighted({ text, marks, offset }: { text: string; marks: number[]; offset: number }) {
@@ -50,30 +51,33 @@ function Highlighted({ text, marks, offset }: { text: string; marks: number[]; o
 }
 
 export function QuickOpen({ root, onOpen, onClose }: Props) {
-  const [files, setFiles] = useState<string[] | null>(null);
+  const [files, setFiles] = useState<Prepared[] | null>(null);
   const [query, setQuery] = useState("");
+  // 打字优先:结果列表晚一拍跟上,文件多时输入框不卡
+  const deferred = useDeferredValue(query);
   const [sel, setSel] = useState(0);
   const list = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    listFiles(root).then(setFiles).catch(() => setFiles([]));
+    listFiles(root)
+      .then((list) => setFiles(list.map((path) => ({ path, lower: path.toLowerCase(), nameStart: lastSep(path) + 1 }))))
+      .catch(() => setFiles([]));
   }, [root]);
 
   const results = useMemo(() => {
     if (!files) return [];
+    const q = deferred.toLowerCase().replace(/\s+/g, "");
     const scored = [];
     for (const f of files) {
-      const r = score(f, query);
-      if (r) scored.push({ path: f, ...r });
+      const r = score(f, q);
+      if (r) scored.push({ path: f.path, ...r });
     }
     scored.sort((a, b) => b.score - a.score);
     return scored.slice(0, MAX_SHOWN);
-  }, [files, query]);
+  }, [files, deferred]);
 
-  useEffect(() => setSel(0), [query]);
-  useEffect(() => {
-    list.current?.children[sel]?.scrollIntoView({ block: "nearest" });
-  }, [sel]);
+  useEffect(() => setSel(0), [deferred]);
+  useScrollToSelected(list, sel);
 
   const pick = (i: number) => {
     const r = results[i];
@@ -93,14 +97,7 @@ export function QuickOpen({ root, onOpen, onClose }: Props) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setSel((s) => Math.min(results.length - 1, s + 1));
-            }
-            if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setSel((s) => Math.max(0, s - 1));
-            }
+            if (moveSelection(e, results.length, setSel)) return;
             if (e.key === "Enter") pick(sel);
           }}
         />

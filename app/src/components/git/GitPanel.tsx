@@ -1,6 +1,6 @@
 // 右边的 Git 面板:分支、拉取推送、提交框、改动列表、提交历史。
 // 点改动或提交都是弹窗,面板本身不跳页
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -68,13 +68,18 @@ export function GitPanel(props: Props) {
   const [commits, setCommits] = useState<Commit[]>([]);
   const [logError, setLogError] = useState<string | null>(null);
 
+  /** 每次读历史加一:切了「全部分支」开关后,前一次慢的结果晚回来不能盖掉新的 */
+  const logSeq = useRef(0);
+
   const loadLog = useCallback(() => {
+    const seq = ++logSeq.current;
     gitLog(root, props.historyAll, LOG_LIMIT)
       .then((list) => {
+        if (seq !== logSeq.current) return;
         setLogError(null);
         setCommits((prev) => (prev.length === list.length && prev[0]?.hash === list[0]?.hash && JSON.stringify(prev) === JSON.stringify(list) ? prev : list));
       })
-      .catch((e) => setLogError(String(e)));
+      .catch((e) => seq === logSeq.current && setLogError(String(e)));
   }, [root, props.historyAll]);
 
   useEffect(() => {
