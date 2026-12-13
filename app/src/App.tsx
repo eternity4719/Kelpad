@@ -12,7 +12,8 @@ import { ContextMenu } from "./components/ContextMenu";
 import { absPath, gitDiscard, gitStage, gitUnstage, type Change } from "./lib/git";
 import { lspStopRoot, openSettings, pathKey } from "./lib/lsp";
 import { emptyView, persistSoon, readPersisted, type Persisted, type ProjectView } from "./lib/state";
-import { applyAppearance, EMPTY as EMPTY_APPEARANCE, loadAppearance, type Appearance } from "./lib/appearance";
+import { applyAppearance, EMPTY as EMPTY_APPEARANCE, loadAppearance, saveAppearance, type Appearance } from "./lib/appearance";
+import { ThemePicker } from "./components/ThemePicker";
 import { SettingsModal } from "./components/SettingsModal";
 import { t, useLang } from "./lib/i18n";
 import { useGitStatus } from "./hooks/useGitStatus";
@@ -50,6 +51,8 @@ type ModalState =
   | { kind: "problems" }
   | { kind: "lsp" }
   | { kind: "settings" }
+  /** back:从设置里点进来的,选完回到设置 */
+  | { kind: "theme"; back?: "settings" }
   | { kind: "folderPicker" }
   | { kind: "confirm"; title: string; message: React.ReactNode; confirmText: string; onConfirm: () => void }
   | null;
@@ -315,6 +318,9 @@ export function App() {
 
   const termState = project ? terms.terms[project.id] : undefined;
 
+  /** 上一次按 Ctrl+K 的时刻(Ctrl+K Ctrl+T 两段快捷键) */
+  const chordAt = useRef(0);
+
   useEffect(() => {
     // 捕获阶段先拦,xterm 就收不到这些组合键
     const onKey = (e: KeyboardEvent) => {
@@ -343,6 +349,17 @@ export function App() {
       if (e.ctrlKey && !e.shiftKey && key === ",") {
         take();
         setModal({ kind: "settings" });
+        return;
+      }
+      // Ctrl+K Ctrl+T 选主题(和 Zed、VS Code 一样)。Ctrl+K 本身不拦,照常发给终端(shell 里是删到行尾)
+      if (e.ctrlKey && !e.shiftKey && key === "k") {
+        chordAt.current = Date.now();
+        return;
+      }
+      if (e.ctrlKey && !e.shiftKey && key === "t" && Date.now() - chordAt.current < 1500) {
+        take();
+        chordAt.current = 0;
+        setModal({ kind: "theme" });
         return;
       }
       if (e.ctrlKey && !e.shiftKey && key === "p" && project) {
@@ -586,7 +603,25 @@ export function App() {
         />
       )}
       {modal?.kind === "settings" && (
-        <SettingsModal initial={appearance} onChange={setAppearance} onError={toastError} onClose={closeModal} />
+        <SettingsModal
+          initial={appearance}
+          onChange={setAppearance}
+          onError={toastError}
+          onPickTheme={() => setModal({ kind: "theme", back: "settings" })}
+          onClose={closeModal}
+        />
+      )}
+      {modal?.kind === "theme" && (
+        <ThemePicker
+          current={appearance.theme}
+          onPick={(id) => {
+            const next = { ...appearance, theme: id };
+            setAppearance(next);
+            applyAppearance(next);
+            saveAppearance(next).catch((e) => toastError(t("保存设置失败"), String(e)));
+          }}
+          onClose={() => (modal.back === "settings" ? setModal({ kind: "settings" }) : closeModal())}
+        />
       )}
       {modal?.kind === "confirm" && (
         <Confirm

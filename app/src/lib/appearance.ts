@@ -1,12 +1,15 @@
-// 字体、字号:存在 settings.json 的 appearance,改了立刻生效。
+// 字体、字号、主题、语言:存在 settings.json 的 appearance,改了立刻生效。
 // 界面字号用整页缩放(所有按钮、间距一起放大,不会挤);代码和终端的字号再除以缩放倍数,保持设的就是看到的
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { setLanguage } from "./i18n";
+import { applyTheme } from "./themes";
 import { call, IS_TAURI } from "./ipc";
 
 export type Appearance = {
   /** 界面语言,null 跟随系统 */
   language: string | null;
+  /** 配色主题 id(lib/themes.ts),null 用默认 */
+  theme: string | null;
   uiFont: string | null;
   uiSize: number | null;
   codeFont: string | null;
@@ -22,7 +25,7 @@ export const LIMITS = { ui: [10, 22], code: [9, 32], term: [9, 32] } as const;
 const UI_STACK = `"Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`;
 const CODE_STACK = `"Cascadia Mono", Consolas, "Microsoft YaHei", monospace`;
 
-export const EMPTY: Appearance = { language: null, uiFont: null, uiSize: null, codeFont: null, codeSize: null, termFont: null, termSize: null };
+export const EMPTY: Appearance = { language: null, theme: null, uiFont: null, uiSize: null, codeFont: null, codeSize: null, termFont: null, termSize: null };
 
 const stack = (font: string | null, fallback: string) => (font?.trim() ? `"${font.trim().replace(/"/g, "")}", ${fallback}` : fallback);
 
@@ -43,6 +46,7 @@ export const APPEARANCE_EVENT = "kelpad-appearance";
 export function applyAppearance(a: Appearance) {
   current = a;
   setLanguage(a.language);
+  applyTheme(a.theme);
   const zoom = zoomOf(a);
   const root = document.documentElement.style;
   root.setProperty("--font-ui", stack(a.uiFont, UI_STACK));

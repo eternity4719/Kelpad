@@ -2,7 +2,11 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { Login } from "./components/Login";
 import { initSession } from "./lib/ipc";
+import { applyCachedTheme } from "./lib/themes";
 import "./styles.css";
+
+// 先按上次的主题上色(登录页也是),读完设置再按设置里的
+applyCachedTheme();
 
 const root = createRoot(document.getElementById("root")!);
 

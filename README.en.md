@@ -104,6 +104,7 @@ and everything you only glance at (code, diffs, commit details, search results) 
 **🪶 Lightweight**
 - A single exe, no installer; uses the system WebView2 instead of bundling a browser
 - Remembers the window size, position and maximized state
+- 11 color themes, dark and light, picked with live preview just like in Zed
 - Separate font and size settings for the interface, code and terminal
 - Interface in English or Simplified Chinese, following the system language by default
 
@@ -211,7 +212,8 @@ Open `http://your-server:8080`, sign in, and click "Add project folder" to pick 
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> | Search the whole project |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>G</kbd> | Show / hide the Git panel |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> | New terminal |
-| <kbd>Ctrl</kbd> + <kbd>,</kbd> | Settings (language, fonts, sizes) |
+| <kbd>Ctrl</kbd> + <kbd>,</kbd> | Settings (theme, language, fonts, sizes) |
+| <kbd>Ctrl</kbd> + <kbd>K</kbd> then <kbd>Ctrl</kbd> + <kbd>T</kbd> | Choose a theme (arrow keys preview) |
 | <kbd>Ctrl</kbd> + <kbd>W</kbd> | In the code popup: close the current file (otherwise left to the terminal) |
 | <kbd>Ctrl</kbd> + <kbd>F</kbd> | Find in the code; in a terminal, find in its output |
 | <kbd>Ctrl</kbd> + click / <kbd>F12</kbd> | Go to definition (needs a language server) |
@@ -224,9 +226,13 @@ Open `http://your-server:8080`, sign in, and click "Add project folder" to pick 
 
 ## ⚙️ Settings
 
-The gear at the right end of the status bar (or <kbd>Ctrl</kbd>+<kbd>,</kbd>) opens Settings: **interface language (English / Simplified Chinese / follow system)**
-and **fonts and sizes for the interface, code and terminal**. The font box suggests installed fonts; changes apply immediately and are saved automatically.
+The gear at the right end of the status bar (or <kbd>Ctrl</kbd>+<kbd>,</kbd>) opens Settings: **color theme**, **interface language (English / Simplified Chinese / follow system)**
+and **fonts and sizes for interface text, the code popup and the terminal**. The font box suggests installed fonts; changes apply immediately and are saved automatically.
 The interface size scales the whole interface, so nothing gets cramped.
+
+Themes are picked the way Zed does it: <kbd>Ctrl</kbd>+<kbd>K</kbd> then <kbd>Ctrl</kbd>+<kbd>T</kbd> (or click the theme in Settings), move with the arrow keys
+and the whole interface previews each theme, <kbd>Enter</kbd> applies it and <kbd>Esc</kbd> goes back. Built in: Kelpad Dark, One Dark / Light, Ayu Dark / Light,
+Gruvbox Dark / Light, Solarized Dark / Light and Rosé Pine / Dawn; the interface, syntax highlighting and terminal colors all change together.
 
 Things you rarely change go in `settings.json` (Settings has a button that opens it in Notepad) and take effect on save:
 

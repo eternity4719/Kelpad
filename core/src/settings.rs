@@ -26,6 +26,8 @@ pub struct Settings {
 pub struct Appearance {
     /// 界面语言:zh-CN / en,不填跟随系统
     pub language: Option<String>,
+    /// 配色主题 id(界面 lib/themes.ts 里的),不填用默认
+    pub theme: Option<String>,
     pub ui_font: Option<String>,
     pub ui_size: Option<f64>,
     pub code_font: Option<String>,

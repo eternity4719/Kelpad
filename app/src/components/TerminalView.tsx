@@ -10,6 +10,7 @@ import { WebglAddon } from "@xterm/addon-webgl";
 import "@xterm/xterm/css/xterm.css";
 import { decodeBase64, ptyKill, ptyResize, ptySpawn, ptyWrite } from "../lib/api";
 import { APPEARANCE_EVENT, terminalFont } from "../lib/appearance";
+import { getTheme, terminalSearchColors, terminalTheme, THEME_EVENT } from "../lib/themes";
 // 这个文件里 t 是终端对象,翻译函数换个名字
 import { t as tr } from "../lib/i18n";
 
@@ -24,40 +25,6 @@ type Props = {
   onExit: (code: number) => void;
   onTitle: (title: string) => void;
   onFocus: () => void;
-};
-
-const THEME = {
-  background: "#16181d",
-  foreground: "#d4d8e0",
-  cursor: "#5eead4",
-  cursorAccent: "#16181d",
-  selectionBackground: "#2b4a45",
-  black: "#1d2026",
-  red: "#f07178",
-  green: "#a5d6a7",
-  yellow: "#ffcb6b",
-  blue: "#7cc7ff",
-  magenta: "#c792ea",
-  cyan: "#5eead4",
-  white: "#d4d8e0",
-  brightBlack: "#6b7382",
-  brightRed: "#ff8a95",
-  brightGreen: "#c3e88d",
-  brightYellow: "#ffe08a",
-  brightBlue: "#9ad5ff",
-  brightMagenta: "#ddb0ff",
-  brightCyan: "#99f6e4",
-  brightWhite: "#ffffff",
-};
-
-/** 终端搜索的高亮:所有命中淡黄,当前那个亮黄 */
-const FIND_DECORATIONS = {
-  matchBackground: "#4a3f1c",
-  matchBorder: "#8a7330",
-  matchOverviewRuler: "#8a7330",
-  activeMatchBackground: "#b8912e",
-  activeMatchBorder: "#ffcb6b",
-  activeMatchColorOverviewRuler: "#ffcb6b",
 };
 
 export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }: Props) {
@@ -85,7 +52,7 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
       cursorBlink: true,
       scrollback: 20000,
       allowProposedApi: true,
-      theme: THEME,
+      theme: terminalTheme(getTheme()),
     });
     const f = new FitAddon();
     t.loadAddon(f);
@@ -183,9 +150,15 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
       void ptyResize(id, t.cols, t.rows);
     };
     window.addEventListener(APPEARANCE_EVENT, onAppearance);
+    // 换了主题:终端跟着换色(xterm 读不了 CSS 变量,要给色值)
+    const onTheme = () => {
+      t.options.theme = terminalTheme(getTheme());
+    };
+    window.addEventListener(THEME_EVENT, onTheme);
 
     return () => {
       window.removeEventListener(APPEARANCE_EVENT, onAppearance);
+      window.removeEventListener(THEME_EVENT, onTheme);
       observer.disconnect();
       resultsSub.dispose();
       dataSub.dispose();
@@ -216,7 +189,7 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
       setHits(null);
       return;
     }
-    const opts = { caseSensitive, decorations: FIND_DECORATIONS, incremental: next };
+    const opts = { caseSensitive, decorations: terminalSearchColors(getTheme()), incremental: next };
     if (next) s.findNext(q, opts);
     else s.findPrevious(q, opts);
   };

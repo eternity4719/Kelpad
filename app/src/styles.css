@@ -186,7 +186,7 @@ kbd {
   border: none;
   border-radius: 8px;
   background: var(--accent);
-  color: #06281e;
+  color: var(--accent-fg);
   font-weight: 600;
   cursor: pointer;
 }
@@ -283,7 +283,7 @@ kbd {
   padding-right: 10px;
   cursor: pointer;
   white-space: nowrap;
-  color: #c3c8d2;
+  color: var(--text);
 }
 
 .tree-row:hover {
@@ -292,7 +292,7 @@ kbd {
 
 .tree-row.active {
   background: var(--bg-active);
-  color: #fff;
+  color: var(--text-strong);
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
@@ -322,23 +322,23 @@ kbd {
 }
 
 .fi-folder {
-  color: #e5b567;
+  color: var(--git-modified);
 }
 
 .fi-code {
-  color: #7cc7ff;
+  color: var(--info);
 }
 
 .fi-data {
-  color: #f2a46b;
+  color: var(--syn-number);
 }
 
 .fi-text {
-  color: #a5d6a7;
+  color: var(--syn-string);
 }
 
 .fi-image {
-  color: #c792ea;
+  color: var(--syn-keyword);
 }
 
 .tree-error {
@@ -567,10 +567,10 @@ kbd {
   margin-top: 30px;
   min-width: 150px;
   padding: 4px;
-  background: #22262e;
-  border: 1px solid #333844;
+  background: var(--bg-elev);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 30px var(--shadow);
   z-index: 20;
 }
 
@@ -655,14 +655,14 @@ kbd {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2f3440;
+  background: var(--scrollbar);
   border-radius: 6px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3d4350;
+  background: var(--scrollbar-hover);
   background-clip: padding-box;
 }
 
@@ -749,8 +749,8 @@ kbd {
 }
 
 .danger-btn {
-  background: #b4363f;
-  border-color: #b4363f;
+  background: var(--danger-strong);
+  border-color: var(--danger-strong);
   color: #fff;
   font-weight: 600;
 }
@@ -770,27 +770,27 @@ kbd {
 }
 
 .badge-add {
-  background: rgba(165, 214, 167, 0.15);
-  color: #a5d6a7;
+  background: color-mix(in srgb, var(--syn-string) 15%, transparent);
+  color: var(--syn-string);
 }
 
 .badge-del {
-  background: rgba(240, 113, 120, 0.15);
+  background: color-mix(in srgb, var(--danger) 15%, transparent);
   color: var(--danger);
 }
 
 .sev-error {
-  color: #f07178;
+  color: var(--danger);
   flex-shrink: 0;
 }
 
 .sev-warning {
-  color: #ffcb6b;
+  color: var(--warning);
   flex-shrink: 0;
 }
 
 .sev-info {
-  color: #7cc7ff;
+  color: var(--info);
   flex-shrink: 0;
 }
 
@@ -806,47 +806,47 @@ kbd {
 
 .s-M,
 .s-T {
-  color: #e5b567;
+  color: var(--git-modified);
 }
 
 .s-A,
 .s-U {
-  color: #7fd08a;
+  color: var(--success);
 }
 
 .s-D {
-  color: #f07178;
+  color: var(--danger);
 }
 
 .s-R,
 .s-C {
-  color: #7cc7ff;
+  color: var(--info);
 }
 
 /* ---------- 目录树的 Git / 报错标记 ---------- */
 
 .tree-row.git-M .tree-name,
 .tree-row.git-T .tree-name {
-  color: #e5b567;
+  color: var(--git-modified);
 }
 
 .tree-row.git-U .tree-name,
 .tree-row.git-A .tree-name {
-  color: #7fd08a;
+  color: var(--success);
 }
 
 .tree-row.git-D .tree-name {
-  color: #f07178;
+  color: var(--danger);
   text-decoration: line-through;
 }
 
 .tree-row.git-R .tree-name {
-  color: #7cc7ff;
+  color: var(--info);
 }
 
 .tree-row.has-error .tree-name {
-  color: #f07178;
-  text-decoration: underline wavy rgba(240, 113, 120, 0.6);
+  color: var(--danger);
+  text-decoration: underline wavy color-mix(in srgb, var(--danger) 60%, transparent);
   text-underline-offset: 3px;
 }
 
@@ -860,16 +860,16 @@ kbd {
 }
 
 .tree-row.git-M .tree-mark {
-  color: #e5b567;
+  color: var(--git-modified);
 }
 
 .tree-row.git-U .tree-mark,
 .tree-row.git-A .tree-mark {
-  color: #7fd08a;
+  color: var(--success);
 }
 
 .tree-row.git-D .tree-mark {
-  color: #f07178;
+  color: var(--danger);
 }
 
 .tree-dot {
@@ -877,14 +877,14 @@ kbd {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #e5b56799;
+  background: color-mix(in srgb, var(--git-modified) 60%, transparent);
   flex-shrink: 0;
 }
 
 /* ---------- 标签页上的报错数、分屏焦点 ---------- */
 
 .tab.has-errors .tab-name {
-  color: #f07178;
+  color: var(--danger);
 }
 
 .tab-errors {
@@ -893,8 +893,8 @@ kbd {
   min-width: 16px;
   padding: 0 4px;
   border-radius: 8px;
-  background: rgba(240, 113, 120, 0.18);
-  color: #f07178;
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+  color: var(--danger);
   text-align: center;
 }
 
@@ -1162,17 +1162,17 @@ kbd {
 
 .ref-local {
   color: var(--accent);
-  border-color: rgba(52, 211, 153, 0.45);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .ref-remote {
-  color: #7cc7ff;
-  border-color: rgba(124, 199, 255, 0.4);
+  color: var(--info);
+  border-color: color-mix(in srgb, var(--info) 40%, transparent);
 }
 
 .ref-tag {
-  color: #ffcb6b;
-  border-color: rgba(255, 203, 107, 0.4);
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 40%, transparent);
 }
 
 .ref-head {
@@ -1185,7 +1185,7 @@ kbd {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(5, 7, 10, 0.55);
+  background: var(--backdrop);
   backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
@@ -1199,10 +1199,10 @@ kbd {
   flex-direction: column;
   max-width: 96vw;
   max-height: 92vh;
-  background: #1b1e24;
-  border: 1px solid #323743;
+  background: var(--bg-side);
+  border: 1px solid var(--border-strong);
   border-radius: 12px;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 24px 80px var(--shadow);
   overflow: hidden;
   animation: pop-in 0.14s ease;
 }
@@ -1262,7 +1262,7 @@ kbd {
 .hash {
   font-family: var(--font-code);
   font-size: 12px;
-  color: #ffcb6b;
+  color: var(--warning);
 }
 
 .confirm {
@@ -1332,7 +1332,7 @@ kbd {
 }
 
 .diff-host .cm-changedLine {
-  background-color: rgba(229, 181, 103, 0.07);
+  background-color: color-mix(in srgb, var(--git-modified) 7%, transparent);
 }
 
 /* 改动行不铺整行底色:开了自动换行,一行几千字(Markdown 表格)折成几十行,整段底色看着全是高亮,
@@ -1346,20 +1346,20 @@ kbd {
 }
 
 .diff-host .cm-deletedChunk {
-  background-color: rgba(240, 113, 120, 0.05);
+  background-color: color-mix(in srgb, var(--danger) 5%, transparent);
 }
 
 /* 改了的字:整行不铺底色了,这几个字要一眼看得到。底色中等亮度,字统一换成很浅的颜色(不用语法颜色):
    紫、蓝、橙这些语法色压在红绿底上看不清,换成浅色不管原来什么颜色都读得出来 */
 .diff-host .cm-mergeView .cm-merge-a .cm-changedText,
 .diff-host .cm-editor .cm-deletedChunk .cm-deletedText {
-  background: rgba(248, 81, 73, 0.35);
+  background: var(--diff-del-word);
   border-radius: 2px;
 }
 
 .diff-host .cm-mergeView .cm-merge-b .cm-changedText,
 .diff-host .cm-editor .cm-insertedLine .cm-changedText {
-  background: rgba(63, 185, 80, 0.35);
+  background: var(--diff-add-word);
   border-radius: 2px;
 }
 
@@ -1368,18 +1368,18 @@ kbd {
 .diff-host .cm-mergeView .cm-merge-a .cm-changedText *,
 .diff-host .cm-editor .cm-deletedChunk .cm-deletedText,
 .diff-host .cm-editor .cm-deletedChunk .cm-deletedText * {
-  color: #ffe1df !important;
+  color: var(--diff-del-text) !important;
 }
 
 .diff-host .cm-mergeView .cm-merge-b .cm-changedText,
 .diff-host .cm-mergeView .cm-merge-b .cm-changedText *,
 .diff-host .cm-editor .cm-insertedLine .cm-changedText,
 .diff-host .cm-editor .cm-insertedLine .cm-changedText * {
-  color: #dcffe2 !important;
+  color: var(--diff-add-text) !important;
 }
 
 .diff-host .cm-collapsedLines {
-  background: #20242c;
+  background: var(--bg-elev);
   color: var(--text-dim);
   padding: 4px 12px;
   cursor: pointer;
@@ -1391,12 +1391,12 @@ kbd {
 
 .diff-host .cm-merge-a .cm-changedLineGutter,
 .diff-host .cm-deletedLineGutter {
-  background: #f07178;
+  background: var(--danger);
 }
 
 .diff-host .cm-merge-b .cm-changedLineGutter,
 .diff-host .cm-insertedLineGutter {
-  background: #7fd08a;
+  background: var(--success);
 }
 
 /* ---------- 提交详情 ---------- */
@@ -1563,7 +1563,7 @@ kbd {
   font-weight: 600;
   position: sticky;
   top: -6px;
-  background: #1b1e24;
+  background: var(--bg-side);
 }
 
 .search-file .count {
@@ -1650,12 +1650,12 @@ kbd {
 }
 
 .dot-starting {
-  background: #ffcb6b;
+  background: var(--warning);
 }
 
 .dot-missing,
 .dot-exited {
-  background: #f07178;
+  background: var(--danger);
 }
 
 /* ---------- 状态栏按钮 ---------- */
@@ -1712,11 +1712,11 @@ kbd {
   align-items: flex-start;
   gap: 10px;
   padding: 10px 8px 10px 12px;
-  background: #22262e;
-  border: 1px solid #333844;
+  background: var(--bg-elev);
+  border: 1px solid var(--border-strong);
   border-left: 3px solid var(--accent);
   border-radius: 8px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 30px var(--shadow);
   animation: pop-in 0.14s ease;
 }
 
@@ -1725,7 +1725,7 @@ kbd {
 }
 
 .toast-info {
-  border-left-color: #7cc7ff;
+  border-left-color: var(--info);
 }
 
 .toast-icon {
@@ -1739,7 +1739,7 @@ kbd {
 }
 
 .toast-info .toast-icon {
-  color: #7cc7ff;
+  color: var(--info);
 }
 
 .toast-text {
@@ -1767,20 +1767,20 @@ kbd {
 
 .cm-host .cm-lintRange-error {
   background-image: none;
-  text-decoration: underline wavy #f07178;
+  text-decoration: underline wavy var(--danger);
   text-underline-offset: 3px;
 }
 
 .cm-host .cm-lintRange-warning {
   background-image: none;
-  text-decoration: underline wavy #ffcb6b;
+  text-decoration: underline wavy var(--warning);
   text-underline-offset: 3px;
 }
 
 .cm-host .cm-lintRange-info,
 .cm-host .cm-lintRange-hint {
   background-image: none;
-  text-decoration: underline dotted #7cc7ff;
+  text-decoration: underline dotted var(--info);
   text-underline-offset: 3px;
 }
 
@@ -1795,18 +1795,18 @@ kbd {
 }
 
 .cm-diagnostic-error {
-  border-left-color: #f07178;
+  border-left-color: var(--danger);
 }
 
 .cm-diagnostic-warning {
-  border-left-color: #ffcb6b;
+  border-left-color: var(--warning);
 }
 
 .hit-text mark {
-  background: rgba(255, 203, 107, 0.22);
-  color: #ffe08a;
+  background: color-mix(in srgb, var(--warning) 22%, transparent);
+  color: var(--warning);
   border-radius: 2px;
-  outline: 1px solid rgba(255, 203, 107, 0.35);
+  outline: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
 }
 
 /* 分支标签最多占一半宽,提交说明至少留出一截 */
@@ -1940,10 +1940,10 @@ kbd {
   z-index: 80;
   overflow-y: auto;
   padding: 4px;
-  background: #22262e;
-  border: 1px solid #333844;
+  background: var(--bg-elev);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 12px 36px var(--shadow);
 }
 
 .font-item {
@@ -2068,7 +2068,7 @@ kbd {
   font-family: var(--font-ui);
   font-size: 15px;
   line-height: 1.7;
-  color: #d4d8e0;
+  color: var(--text);
   user-select: text;
   word-wrap: break-word;
 }
@@ -2086,7 +2086,7 @@ kbd {
   margin: 1.5em 0 0.6em;
   font-weight: 600;
   line-height: 1.3;
-  color: #f0f2f5;
+  color: var(--text-strong);
   scroll-margin-top: 12px;
 }
 
@@ -2126,7 +2126,7 @@ kbd {
 }
 
 .markdown-body a {
-  color: #58a6ff;
+  color: var(--link);
   text-decoration: none;
 }
 
@@ -2144,13 +2144,13 @@ kbd {
   font-size: 0.86em;
   padding: 0.15em 0.4em;
   border-radius: 5px;
-  background: #2a2f3a;
+  background: var(--bg-active);
 }
 
 .markdown-body pre {
   padding: 14px 16px;
   border-radius: 8px;
-  background: #1d2027;
+  background: var(--bg-code);
   border: 1px solid var(--border);
   overflow: auto;
   line-height: 1.5;
@@ -2172,22 +2172,22 @@ kbd {
 .markdown-body th,
 .markdown-body td {
   padding: 6px 13px;
-  border: 1px solid #333844;
+  border: 1px solid var(--border-strong);
 }
 
 .markdown-body th {
   font-weight: 600;
-  background: #1d2027;
+  background: var(--bg-code);
 }
 
 .markdown-body tr:nth-child(2n) td {
-  background: rgba(255, 255, 255, 0.02);
+  background: color-mix(in srgb, var(--text) 2%, transparent);
 }
 
 .markdown-body blockquote {
   padding: 0 1em;
   color: var(--text-dim);
-  border-left: 4px solid #3a404c;
+  border-left: 4px solid var(--border-strong);
 }
 
 .markdown-body hr {
@@ -2214,43 +2214,43 @@ kbd {
 }
 
 .md-alert-note {
-  border-left-color: #58a6ff;
+  border-left-color: var(--link);
 }
 
 .md-alert-note .md-alert-title {
-  color: #58a6ff;
+  color: var(--link);
 }
 
 .md-alert-tip {
-  border-left-color: #3fb950;
+  border-left-color: var(--success);
 }
 
 .md-alert-tip .md-alert-title {
-  color: #3fb950;
+  color: var(--success);
 }
 
 .md-alert-important {
-  border-left-color: #a371f7;
+  border-left-color: var(--syn-keyword);
 }
 
 .md-alert-important .md-alert-title {
-  color: #a371f7;
+  color: var(--syn-keyword);
 }
 
 .md-alert-warning {
-  border-left-color: #d29922;
+  border-left-color: var(--warning);
 }
 
 .md-alert-warning .md-alert-title {
-  color: #d29922;
+  color: var(--warning);
 }
 
 .md-alert-caution {
-  border-left-color: #f85149;
+  border-left-color: var(--danger);
 }
 
 .md-alert-caution .md-alert-title {
-  color: #f85149;
+  color: var(--danger);
 }
 
 /* ---------- 终端搜索 ---------- */
@@ -2269,10 +2269,10 @@ kbd {
   align-items: center;
   gap: 2px;
   padding: 4px 6px;
-  background: #22262e;
-  border: 1px solid #333844;
+  background: var(--bg-elev);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 8px 24px var(--shadow);
 }
 
 .term-find input {
@@ -2304,10 +2304,10 @@ kbd {
   z-index: 90;
   min-width: 200px;
   padding: 4px;
-  background: #22262e;
-  border: 1px solid #333844;
+  background: var(--bg-elev);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 12px 36px var(--shadow);
 }
 
 .menu-item {
@@ -2345,7 +2345,7 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(16, 185, 129, 0.08);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
   border: 3px dashed var(--accent);
   pointer-events: none;
 }
@@ -2353,8 +2353,8 @@ kbd {
 .drop-hint {
   padding: 14px 22px;
   border-radius: 10px;
-  background: #22262e;
-  border: 1px solid #333844;
+  background: var(--bg-elev);
+  border: 1px solid var(--border-strong);
   font-size: 15px;
 }
 
@@ -2397,7 +2397,7 @@ kbd {
   padding: 20px;
   /* 透明图片底下铺棋盘格 */
   background:
-    repeating-conic-gradient(#1d2027 0% 25%, #23262e 0% 50%) 50% / 20px 20px;
+    repeating-conic-gradient(var(--bg-code) 0% 25%, var(--bg-elev) 0% 50%) 50% / 20px 20px;
 }
 
 .image-view img.fit {
@@ -2424,8 +2424,8 @@ kbd {
   z-index: 6;
   padding: 7px 14px;
   border-radius: 8px;
-  background: #22262e;
-  border: 1px solid #333844;
+  background: var(--bg-elev);
+  border: 1px solid var(--border-strong);
   font-size: 12px;
   max-width: 80%;
   overflow: hidden;
@@ -2605,4 +2605,91 @@ kbd {
 
 .html-view-msg {
   padding: 24px;
+}
+
+/* ---------- 主题选择 ---------- */
+
+.theme-item svg {
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.theme-name {
+  flex: 1;
+}
+
+.theme-swatches {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.theme-swatches i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--shadow);
+}
+
+.theme-item .theme-current {
+  color: var(--accent);
+}
+
+/* ---------- 设置:分段标题、一行一项、主题按钮 ---------- */
+
+.settings-section {
+  margin: 18px 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.settings-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+/* 标签和控件排在同一行(主题、语言、右键菜单) */
+.setting-line {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.setting-line .setting-label {
+  flex-direction: column;
+  gap: 3px;
+}
+
+.control-label {
+  font-size: 12px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+.theme-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.theme-button:hover {
+  border-color: var(--accent);
+}
+
+.theme-button > svg {
+  color: var(--text-dim);
 }

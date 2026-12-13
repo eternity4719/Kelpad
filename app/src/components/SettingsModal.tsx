@@ -1,19 +1,22 @@
-// 设置弹窗:界面、代码、终端三处的字体和字号。改了立刻生效,停手半秒自动保存;
-// Git、语言服务这些不常改的还是手写 settings.json,这里留个按钮用记事本打开
+// 设置弹窗,分三段:外观(主题、语言)、字体和字号(界面文字 / 代码窗 / 终端各一行)、其他。
+// 改了立刻生效,停手半秒自动保存;Git、语言服务这些不常改的还是手写 settings.json,这里留个按钮用记事本打开
 import { useEffect, useRef, useState } from "react";
-import { FileJson, Minus, Plus, RotateCcw } from "lucide-react";
+import { ChevronRight, FileJson, Minus, Moon, Plus, RotateCcw, Sun } from "lucide-react";
 import { applyAppearance, DEFAULTS, EMPTY, LIMITS, listFonts, saveAppearance, type Appearance } from "../lib/appearance";
 import { openSettings } from "../lib/lsp";
 import { FontPicker } from "./FontPicker";
 import { LANG_OPTIONS, t } from "../lib/i18n";
 import { contextMenuEnabled, setContextMenu } from "../lib/api";
 import { IS_TAURI } from "../lib/ipc";
+import { themeById } from "../lib/themes";
 import { Modal } from "./Modal";
 
 type Props = {
   initial: Appearance;
   onChange: (a: Appearance) => void;
   onError: (title: string, detail: string) => void;
+  /** 打开主题选择(选完回到设置) */
+  onPickTheme: () => void;
   onClose: () => void;
 };
 
@@ -29,14 +32,14 @@ type Row = {
 };
 
 const ROWS: Row[] = [
-  { label: "界面", hint: "按钮、目录树、标签、弹窗;字号会把整个界面一起放大缩小", fontKey: "uiFont", sizeKey: "uiSize", defaultFont: "Segoe UI", defaultSize: DEFAULTS.uiSize, limits: LIMITS.ui, mono: false },
-  { label: "代码", hint: "看代码和 diff", fontKey: "codeFont", sizeKey: "codeSize", defaultFont: "Cascadia Mono", defaultSize: DEFAULTS.codeSize, limits: LIMITS.code, mono: true },
-  { label: "终端", hint: "建议用等宽字体,不然字会对不齐", fontKey: "termFont", sizeKey: "termSize", defaultFont: "Cascadia Mono", defaultSize: DEFAULTS.termSize, limits: LIMITS.term, mono: true },
+  { label: "界面文字", hint: "按钮、目录树、标签页、弹窗里的字。字号会把整个界面一起放大缩小", fontKey: "uiFont", sizeKey: "uiSize", defaultFont: "Segoe UI", defaultSize: DEFAULTS.uiSize, limits: LIMITS.ui, mono: false },
+  { label: "代码窗", hint: "看代码、看 diff 时的字", fontKey: "codeFont", sizeKey: "codeSize", defaultFont: "Cascadia Mono", defaultSize: DEFAULTS.codeSize, limits: LIMITS.code, mono: true },
+  { label: "终端", hint: "终端里的字。建议用等宽字体,不然字会对不齐", fontKey: "termFont", sizeKey: "termSize", defaultFont: "Cascadia Mono", defaultSize: DEFAULTS.termSize, limits: LIMITS.term, mono: true },
 ];
 
 const SAMPLE = "Kelpad 预览 0123456789 {}[]()=> 中文字形"; // i18n-ignore 中英混排看字体效果,不翻
 
-export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
+export function SettingsModal({ initial, onChange, onError, onPickTheme, onClose }: Props) {
   const [a, setA] = useState<Appearance>(initial);
   const [fonts, setFonts] = useState<string[]>([]);
   const timer = useRef<number | undefined>(undefined);
@@ -66,24 +69,35 @@ export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
     update({ ...a, [row.sizeKey]: v === row.defaultSize ? null : v });
   };
 
-  const actions = (
-    <>
-      {/* 恢复的是字体字号,语言留着 */}
-      <button className="ghost-btn small" onClick={() => update({ ...EMPTY, language: a.language })}>
-        <RotateCcw size={13} /> {t("恢复默认")}
-      </button>
-      {IS_TAURI && (
-        <button className="ghost-btn small" onClick={() => void openSettings()} title={t("Git 远端参数、语言服务这些在 settings.json 里手写")}>
-          <FileJson size={14} /> {t("编辑 settings.json")}
-        </button>
-      )}
-    </>
+  const theme = themeById(a.theme);
+
+  const actions = IS_TAURI && (
+    <button className="ghost-btn small" onClick={() => void openSettings()} title={t("Git 远端参数、语言服务这些在 settings.json 里手写")}>
+      <FileJson size={14} /> {t("编辑 settings.json")}
+    </button>
   );
 
   return (
     <Modal title={t("设置")} onClose={onClose} width="720px" height="auto" actions={actions}>
       <div className="settings">
-        <div className="setting-row">
+        <h3 className="settings-section">{t("外观")}</h3>
+        <div className="setting-line">
+          <div className="setting-label">
+            <b>{t("主题")}</b>
+            <span className="dim small">{t("界面、代码、终端的配色;也可以按 Ctrl+K 再按 Ctrl+T 打开")}</span>
+          </div>
+          <button className="theme-button" onClick={onPickTheme}>
+            {theme.dark ? <Moon size={14} /> : <Sun size={14} />}
+            <span>{theme.name}</span>
+            <span className="theme-swatches">
+              {[theme.palette.bg, theme.palette.accent, theme.palette.magenta, theme.palette.green, theme.palette.blue].map((c, k) => (
+                <i key={k} style={{ background: c }} />
+              ))}
+            </span>
+            <ChevronRight size={14} />
+          </button>
+        </div>
+        <div className="setting-line">
           <div className="setting-label">
             <b>{t("语言")}</b>
             <span className="dim small">{t("界面文字用哪种语言")}</span>
@@ -97,26 +111,20 @@ export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
             ))}
           </span>
         </div>
-        {IS_TAURI && <div className="setting-row">
-          <div className="setting-label">
-            <b>{t("右键菜单")}</b>
-            <span className="dim small">{t("在资源管理器里右键文件夹,多一项「用 Kelpad 打开」;Windows 11 要先点「显示更多选项」")}</span>
-          </div>
-          <label className="switch-row">
-            <input
-              type="checkbox"
-              checked={menuOn ?? false}
-              disabled={menuOn === null}
-              onChange={(e) => {
-                const on = e.target.checked;
-                setContextMenu(on, t("用 Kelpad 打开"))
-                  .then(() => setMenuOn(on))
-                  .catch((err) => onError(t("右键菜单"), String(err)));
-              }}
-            />
-            <span>{t("加到资源管理器右键菜单")}</span>
-          </label>
-        </div>}
+
+        <div className="settings-section-head">
+          <h3 className="settings-section">{t("字体和字号")}</h3>
+          {/* 恢复的只是字体字号,主题和语言留着 */}
+          <button
+            className="ghost-btn small"
+            onClick={() => update({ ...EMPTY, language: a.language, theme: a.theme })}
+          >
+            <RotateCcw size={13} /> {t("恢复默认字体字号")}
+          </button>
+        </div>
+        <p className="dim small settings-tip">
+          {t("三处分开设:界面上的文字、代码窗、终端。左边选字体(可以从本机装的字体里挑,也可以直接输入名字,没装的会退回默认),右边调字号。")}
+        </p>
         {ROWS.map((row) => {
           const font = a[row.fontKey];
           const size = a[row.sizeKey] ?? row.defaultSize;
@@ -127,12 +135,14 @@ export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
                 <span className="dim small">{t(row.hint)}</span>
               </div>
               <div className="setting-controls">
+                <span className="control-label">{t("字体")}</span>
                 <FontPicker
                   value={font}
                   placeholder={t("默认({font})", { font: row.defaultFont })}
                   fonts={fonts}
                   onChange={(f) => update({ ...a, [row.fontKey]: f })}
                 />
+                <span className="control-label">{t("字号")}</span>
                 <div className="size-input">
                   <button className="icon-btn" title={t("小一号")} onClick={() => setSize(row, size - 1)}>
                     <Minus size={14} />
@@ -162,9 +172,32 @@ export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
             </div>
           );
         })}
-        <p className="dim small settings-tip">
-          {t("字体框里可以从本机装的字体里挑,也可以直接输入名字;没装的字体会退回默认。改完立刻生效,自动保存。")}
-        </p>
+
+        {IS_TAURI && (
+          <>
+            <h3 className="settings-section">{t("其他")}</h3>
+            <div className="setting-line">
+              <div className="setting-label">
+                <b>{t("右键菜单")}</b>
+                <span className="dim small">{t("在资源管理器里右键文件夹,多一项「用 Kelpad 打开」;Windows 11 要先点「显示更多选项」")}</span>
+              </div>
+              <label className="switch-row">
+                <input
+                  type="checkbox"
+                  checked={menuOn ?? false}
+                  disabled={menuOn === null}
+                  onChange={(e) => {
+                    const on = e.target.checked;
+                    setContextMenu(on, t("用 Kelpad 打开"))
+                      .then(() => setMenuOn(on))
+                      .catch((err) => onError(t("右键菜单"), String(err)));
+                  }}
+                />
+                <span>{t("加到资源管理器右键菜单")}</span>
+              </label>
+            </div>
+          </>
+        )}
       </div>
     </Modal>
   );

@@ -104,6 +104,7 @@ Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主�
 **🪶 轻**
 - 一个 exe,免安装;用系统自带的 WebView2,不打包浏览器内核
 - 记住窗口大小、位置和是否最大化
+- 11 套配色主题(深色、浅色都有),和 Zed 一样上下键挑、实时预览
 - 界面、代码、终端的字体字号各自能调
 - 界面支持简体中文和 English,默认跟随系统,设置里随时切换
 
@@ -209,7 +210,8 @@ docker run -d --name kelpad --restart unless-stopped \
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> | 全项目搜索 |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>G</kbd> | 打开 / 收起 Git 面板 |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> | 新开一个终端 |
-| <kbd>Ctrl</kbd> + <kbd>,</kbd> | 设置(语言、字体、字号) |
+| <kbd>Ctrl</kbd> + <kbd>,</kbd> | 设置(主题、语言、字体、字号) |
+| <kbd>Ctrl</kbd> + <kbd>K</kbd> 再 <kbd>Ctrl</kbd> + <kbd>T</kbd> | 选主题(上下键预览) |
 | <kbd>Ctrl</kbd> + <kbd>W</kbd> | 代码窗里:关闭当前文件(代码窗没开时留给终端) |
 | <kbd>Ctrl</kbd> + <kbd>F</kbd> | 在代码里搜索;焦点在终端时在终端输出里找 |
 | <kbd>Ctrl</kbd> + 点击 / <kbd>F12</kbd> | 跳到定义(要有语言服务) |
@@ -222,9 +224,13 @@ docker run -d --name kelpad --restart unless-stopped \
 
 ## ⚙️ 设置
 
-状态栏最右边的齿轮(或 <kbd>Ctrl</kbd>+<kbd>,</kbd>)打开设置:**界面语言(简体中文 / English / 跟随系统)**,
-以及**界面、代码、终端三处的字体和字号**,
+状态栏最右边的齿轮(或 <kbd>Ctrl</kbd>+<kbd>,</kbd>)打开设置:**配色主题**、**界面语言(简体中文 / English / 跟随系统)**,
+以及**界面文字、代码窗、终端三处的字体和字号**,
 字体框会提示本机装了的字体,改了立刻生效、自动保存。界面字号会把整个界面一起放大缩小,不会挤。
+
+主题和 Zed 一样挑:<kbd>Ctrl</kbd>+<kbd>K</kbd> 再按 <kbd>Ctrl</kbd>+<kbd>T</kbd>(或设置里点主题),上下键挑到哪个整个界面就先换成哪个,
+回车定下来,<kbd>Esc</kbd> 换回原来的。自带 Kelpad Dark、One Dark / Light、Ayu Dark / Light、Gruvbox Dark / Light、
+Solarized Dark / Light、Rosé Pine / Dawn,界面、代码高亮、终端颜色一起换。
 
 不常改的在 `settings.json` 里手写(设置弹窗里有按钮用记事本打开),保存即生效:
 
