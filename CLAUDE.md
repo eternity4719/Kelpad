@@ -67,6 +67,11 @@ MCP(`core/src/mcp.rs` + `app/src/hooks/useMcp.ts` + `app/src/lib/termRegistry.ts
   (2026-12-13 抓包实测:`ESC[2m` 整个丢,`ESC[97;2;3m` 只剩斜体和亮白),PowerShell 补全预测、cc 的灰字全变白。两个文件编进 exe,
   启动时解压到 `%LOCALAPPDATA%\Kelpad\conpty\<版本>\` 再 `SetDllDirectoryW`,portable-pty 加载 `conpty.dll` 就先找到它。
   终端灰字又变白了先查 Kelpad 起的终端是不是挂在这个目录的 OpenConsole.exe 下。网页版(Linux openpty)没有这个问题。
+- 终端字宽:装了 `@xterm/addon-unicode-graphemes`(Unicode 15 宽度 + emoji 组合当一个字,官方标实验性),
+  不装的话 ❤️ 这类带变体符的、👍🏽、👨‍👩‍👧 宽度和 ConPTY 对不上,字叠在一起。改终端渲染、换 ConPTY 版本后跑
+  `app/scripts/term-test.ps1`(宽度、文字样式、颜色、超链接),在 Kelpad 和 Windows Terminal 里各跑一遍对比截图。
+  2026-12-13 对比结果:都对得上;只有 ⏺ ✳ 这类「默认文字样式」的符号 WT 画成彩色 emoji,宽度不变,不用管。
+- 终端里的网址和 OSC 8 超链接点了都走 `openExternal`(系统浏览器),不用 xterm 默认的 window.open。
 - `pty.rs`:伪终端。shell 只认白名单 id(`list_shells`;Windows 上 pwsh/powershell/cmd/Git Bash,Linux 上 bash/zsh/fish/sh 里装了的),前端不能传任意程序路径;
   启动时去掉 `NO_COLOR`(从 Claude Code 里启动会带上它,终端全变黑白)。
 - `files.rs`:只读,不写项目文件。编码按 BOM → UTF-8 → GBK 认;`list_files` / `search_text` 用 `ignore` 按 .gitignore 遍历。

@@ -6,9 +6,11 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
+import { UnicodeGraphemesAddon } from "@xterm/addon-unicode-graphemes";
 import { WebglAddon } from "@xterm/addon-webgl";
 import "@xterm/xterm/css/xterm.css";
 import { decodeBase64, ptyKill, ptyResize, ptySpawn, ptyWrite } from "../lib/api";
+import { openExternal } from "../lib/ipc";
 import { APPEARANCE_EVENT, terminalFont } from "../lib/appearance";
 import { getTheme, terminalSearchColors, terminalTheme, THEME_EVENT } from "../lib/themes";
 import { registerTerminal, runStartupCommand, unregisterTerminal } from "../lib/termRegistry";
@@ -53,11 +55,17 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
       cursorBlink: true,
       scrollback: 20000,
       allowProposedApi: true,
+      // 程序输出的超链接(OSC 8,文字和网址分开的那种):同样用系统浏览器开,不弹 xterm 默认的确认框
+      linkHandler: { activate: (_e, uri) => void openExternal(uri), allowNonHttpProtocols: false },
       theme: terminalTheme(getTheme()),
     });
     const f = new FitAddon();
     t.loadAddon(f);
-    t.loadAddon(new WebLinksAddon());
+    // 点终端里的网址:用系统浏览器开(xterm 默认走 window.open,桌面版的 WebView 里不一定开得到浏览器)
+    t.loadAddon(new WebLinksAddon((_e, uri) => void openExternal(uri)));
+    // 字符宽度按 Unicode 15 算(xterm 默认是 Unicode 6),emoji 组合(❤️ 这类带变体符的、👍🏽 肤色、👨‍👩‍👧 ZWJ、国旗)当一个字:
+    // 和程序、新版 ConPTY 算的对上,不然光标错位、字叠在一起。加载时自己切到 "15-graphemes"
+    t.loadAddon(new UnicodeGraphemesAddon());
     const s = new SearchAddon();
     t.loadAddon(s);
     search.current = s;
