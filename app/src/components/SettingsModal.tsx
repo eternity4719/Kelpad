@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { FileJson, Minus, Plus, RotateCcw } from "lucide-react";
 import { applyAppearance, DEFAULTS, EMPTY, LIMITS, listFonts, saveAppearance, type Appearance } from "../lib/appearance";
 import { openSettings } from "../lib/lsp";
+import { FontPicker } from "./FontPicker";
 import { Modal } from "./Modal";
 
 type Props = {
@@ -72,11 +73,6 @@ export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
   return (
     <Modal title="设置" onClose={onClose} width="720px" height="auto" actions={actions}>
       <div className="settings">
-        <datalist id="kelpad-fonts">
-          {fonts.map((f) => (
-            <option key={f} value={f} />
-          ))}
-        </datalist>
         {ROWS.map((row) => {
           const font = a[row.fontKey];
           const size = a[row.sizeKey] ?? row.defaultSize;
@@ -87,12 +83,11 @@ export function SettingsModal({ initial, onChange, onError, onClose }: Props) {
                 <span className="dim small">{row.hint}</span>
               </div>
               <div className="setting-controls">
-                <input
-                  className="picker-input font-input"
-                  list="kelpad-fonts"
+                <FontPicker
+                  value={font}
                   placeholder={`默认(${row.defaultFont})`}
-                  value={font ?? ""}
-                  onChange={(e) => update({ ...a, [row.fontKey]: e.target.value || null })}
+                  fonts={fonts}
+                  onChange={(f) => update({ ...a, [row.fontKey]: f })}
                 />
                 <div className="size-input">
                   <button className="icon-btn" title="小一号" onClick={() => setSize(row, size - 1)}>
