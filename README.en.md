@@ -11,13 +11,14 @@
 Tabbed terminals · file tree · code viewer · Git panel · HTML preview. Switch projects and everything switches with them, while every terminal keeps running in the background.<br>
 Made for people who mostly write code in a terminal (with Claude Code, Codex and the like) and only now and then need to look at a file or check what changed:<br>
 more than the bare Windows terminal, much less than a full IDE.<br>
-On Windows it's a single portable exe; on a server it runs in Docker and you get the same interface in your browser.
+On Windows it's a single portable exe, on macOS a dmg; on a server it runs in Docker and you get the same interface in your browser.
 
 [![Release](https://img.shields.io/github/v/release/eternity4719/Kelpad?style=for-the-badge&color=10b981&label=release)](https://github.com/eternity4719/Kelpad/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/eternity4719/Kelpad/total?style=for-the-badge&color=14b8a6&label=downloads)](https://github.com/eternity4719/Kelpad/releases)
 [![Stars](https://img.shields.io/github/stars/eternity4719/Kelpad?style=for-the-badge&color=22d3ee&label=stars)](https://github.com/eternity4719/Kelpad/stargazers)
 <br>
 ![Windows](https://img.shields.io/badge/Windows_10%20%2F%2011-0078D4?style=flat-square&logo=windows&logoColor=white)
+![macOS](https://img.shields.io/badge/macOS_11+-000000?style=flat-square&logo=apple&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-web_version-2496ED?style=flat-square&logo=docker&logoColor=white)
 ![Tauri](https://img.shields.io/badge/Tauri_2-24C8DB?style=flat-square&logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)
@@ -147,13 +148,20 @@ flowchart LR
 
 ## 🚀 Getting started
 
-1. Download `Kelpad-<version>-windows-x64.exe` from [Releases](https://github.com/eternity4719/Kelpad/releases/latest) (for a server, see the web version below).
-2. Put it in any folder and double-click it. No installation needed.
-3. Click "Add project folder" and pick a project. The terminal below already opens in that folder.
+1. Download from [Releases](https://github.com/eternity4719/Kelpad/releases/latest) (for a server, see the web version below):
+   - Windows: `Kelpad-<version>-windows-x64.exe`. Put it in any folder and double-click it. No installation needed.
+   - macOS: `Kelpad-<version>-macos-universal.dmg` (Apple silicon and Intel). Open it and drag Kelpad into Applications.
+2. Click "Add project folder" and pick a project. The terminal below already opens in that folder.
 
 > [!NOTE]
-> Kelpad needs Windows 10 or 11 and Microsoft's WebView2 runtime. Windows 11 ships with it, and Windows 10 usually has it if a recent Edge is installed.
+> On Windows, Kelpad needs Windows 10 or 11 and Microsoft's WebView2 runtime. Windows 11 ships with it, and Windows 10 usually has it if a recent Edge is installed.
 > If Kelpad doesn't start, install the "Evergreen" runtime from the [WebView2 download page](https://developer.microsoft.com/microsoft-edge/webview2/).
+
+> [!IMPORTANT]
+> The macOS build is not notarized by Apple (that takes a paid developer account), so macOS blocks it the first time you open it
+> ("cannot verify the developer" or "Apple could not verify it is free of malware"). Click Done, go to System Settings → Privacy & Security,
+> find Kelpad near the bottom and click "Open Anyway"; after that it opens normally. Or run `xattr -cr /Applications/Kelpad.app` once in a terminal.
+> The macOS build needs macOS 11 or later, and every <kbd>Ctrl</kbd> shortcut becomes <kbd>Cmd</kbd>.
 
 ## 🌐 Web version (Docker)
 
@@ -208,6 +216,9 @@ Setup: Settings → AI access (MCP) → "Copy setup command", paste it into a te
   so a cc running inside Kelpad can mark itself done when it finishes.
 
 ## ⌨️ Keyboard shortcuts
+
+On macOS every <kbd>Ctrl</kbd> below becomes <kbd>Cmd</kbd>, and <kbd>Ctrl</kbd> is left to the terminal (<kbd>Ctrl</kbd> + <kbd>C</kbd> always interrupts; copy and paste with <kbd>Cmd</kbd> + <kbd>C</kbd> / <kbd>V</kbd>).
+The web version uses <kbd>Ctrl</kbd> in every browser, Mac included: <kbd>Cmd</kbd> + <kbd>T</kbd> / <kbd>W</kbd> belong to the browser and a page can't take them.
 
 | Shortcut | Action |
 |---|---|
@@ -266,6 +277,8 @@ npx tauri dev                 # development mode with live reload of the interfa
 npx tauri build --no-bundle   # release build: target\release\Kelpad.exe
 ```
 
+On macOS, `npx tauri build` produces the `.app` and `.dmg` (under `target/release/bundle/`); install the Xcode command line tools first (`xcode-select --install`).
+
 Web version: run `npm run build` in `app` first (the interface is compiled into the binary), then `cargo build --release -p kelpad-server`
 in the repository root and start it with `KELPAD_PASSWORD=... target/release/kelpad-server`.
 
@@ -273,7 +286,7 @@ in the repository root and start it with `KELPAD_PASSWORD=... target/release/kel
 <summary><b>Project layout</b></summary>
 
 ```
-core/src/                  core shared by the desktop and web versions (builds on Windows and Linux)
+core/src/                  core shared by the desktop and web versions (builds on Windows, macOS and Linux)
 ├─ commands.rs             the table of commands the interface can call
 ├─ pty.rs                  pseudo-terminal
 ├─ git.rs                  Git operations
@@ -291,7 +304,7 @@ app/
 │  │  └─ git/              Git panel, diffs, commit details, branches, remotes
 │  ├─ hooks/               Git status, terminal tabs, MCP, custom status line, toasts
 │  └─ lib/                 ipc.ts (desktop / web boundary), backend API, language table, editor theme, branch graph, translations
-└─ src-tauri/src/          desktop version: wires the core into Tauri, plus Windows-only bits (File Explorer, context menu)
+└─ src-tauri/src/          desktop version: wires the core into Tauri, plus Windows-only bits (File Explorer, context menu) and the macOS menu bar (macos.rs)
 ```
 
 Interface text is written in Chinese and wrapped in `t("…")`; the English table lives in `app/src/lib/i18n.ts`.
@@ -301,7 +314,7 @@ Run `npm run i18n:check` in `app/` to find untranslated strings.
 
 ## 📦 Releases
 
-Bump the version in `app/src-tauri/tauri.conf.json` and push to `main`: GitHub Actions builds the Windows exe and the web version (Linux x64 / arm64 binaries and the Docker image
+Bump the version in `app/src-tauri/tauri.conf.json` and push to `main`: GitHub Actions builds the Windows exe, the macOS dmg and the web version (Linux x64 / arm64 binaries and the Docker image
 `ghcr.io/eternity4719/kelpad`), tags the commit and publishes a release
 with notes from `.github/release-notes/v<version>.md`. Every download is built by Actions from that version's source and comes with `SHA256SUMS.txt`.
 

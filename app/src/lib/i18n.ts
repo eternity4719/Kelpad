@@ -1,7 +1,7 @@
 // 界面语言。代码里直接写中文原文、外面包 t():中文时原样返回,别的语言按对照表换;
 // 对照表里没有的原样显示中文(漏翻一眼就能看出来)。占位符写 {名字},t("{n} 个文件", { n: 3 })
 import { useSyncExternalStore } from "react";
-import { call } from "./ipc";
+import { call, keyLabel } from "./ipc";
 
 export type Lang = "zh-CN" | "en";
 
@@ -43,8 +43,9 @@ export function useLang(): Lang {
   );
 }
 
+/** 文字里写的快捷键「Ctrl+」在 Mac 桌面版自动显示成「Cmd+」(在填变量之前换,变量里的内容不动) */
 export function t(zh: string, vars?: Record<string, string | number>): string {
-  const s = lang === "zh-CN" ? zh : (EN[zh] ?? zh);
+  const s = keyLabel(lang === "zh-CN" ? zh : (EN[zh] ?? zh));
   if (!vars) return s;
   return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
@@ -86,6 +87,7 @@ const EN: Record<string, string> = {
   "复制路径": "Copy path",
   "复制相对路径": "Copy relative path",
   "在资源管理器中显示": "Reveal in File Explorer",
+  "在访达中显示": "Reveal in Finder",
   "在这里开终端": "Open terminal here",
   "松开:文件夹加成项目,文件在代码窗里打开": "Drop: folders become projects, files open in the code popup",
   "右键菜单": "Context menu",

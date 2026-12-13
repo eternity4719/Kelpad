@@ -93,7 +93,8 @@ pub fn save_appearance(dir: &Path, appearance: Appearance) -> Result<(), String>
     fs::write(&path, text + "\n").map_err(|e| e.to_string())
 }
 
-/// 本机装了的字体,给设置里的字体框做提示。网页版用的是浏览器那台电脑的字体,服务器上的没意义,给空
+/// 本机装了的字体,给设置里的字体框做提示。网页版用的是浏览器那台电脑的字体,服务器上的没意义,给空;
+/// macOS 桌面版也先给空(没有现成的地方能读到字体家族名),字体框里照样能手打
 #[cfg(not(windows))]
 pub fn list_fonts() -> Vec<String> {
     Vec::new()

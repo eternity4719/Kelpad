@@ -7,7 +7,7 @@ import { openSettings } from "../lib/api";
 import { FontPicker } from "./FontPicker";
 import { LANG_OPTIONS, t } from "../lib/i18n";
 import { contextMenuEnabled, setContextMenu } from "../lib/api";
-import { call, IS_TAURI } from "../lib/ipc";
+import { call, IS_MAC_APP, IS_TAURI } from "../lib/ipc";
 import { themeById } from "../lib/themes";
 import { Modal } from "./Modal";
 import { ThemeSwatches } from "./ThemePicker";
@@ -55,7 +55,7 @@ export function SettingsModal({ initial, onChange, onError, onPickTheme, onClose
 
   useEffect(() => {
     void listFonts().then(setFonts);
-    if (IS_TAURI) void contextMenuEnabled().then(setMenuOn);
+    if (IS_TAURI && !IS_MAC_APP) void contextMenuEnabled().then(setMenuOn);
     void call<{ token: string; port: number | null; error: string | null }>("mcp_info").then((info) => {
       // 桌面版单独听本机一个端口;网页版挂在自己地址的 /mcp 下
       const url = IS_TAURI ? (info.port ? `http://127.0.0.1:${info.port}/mcp` : null) : `${location.origin}/mcp`;
@@ -225,7 +225,8 @@ export function SettingsModal({ initial, onChange, onError, onPickTheme, onClose
           </button>
         </div>
 
-        {IS_TAURI && (
+        {/* 资源管理器右键菜单:只有 Windows 有 */}
+        {IS_TAURI && !IS_MAC_APP && (
           <>
             <h3 className="settings-section">{t("其他")}</h3>
             <div className="setting-line">

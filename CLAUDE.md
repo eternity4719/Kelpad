@@ -2,7 +2,8 @@
 
 一个窗口管所有项目的轻量代码工作台:多标签终端(可分屏)+ 目录树 + 高亮看代码 + Git 面板 + HTML 预览 + 快速打开 / 全项目搜索。
 **没有语言服务**(2026-12-13 用户定:「没什么卵用还吃性能,正常编译就能看出来错误」,整个删了),别再加回来。
-Tauri 2(Rust 后端)+ React 19 + TypeScript。桌面版只做 Windows;另有网页版(Docker,Linux),同一套界面和内核。
+Tauri 2(Rust 后端)+ React 19 + TypeScript。桌面版有 Windows 和 macOS(2026-12-13 加,dmg 通用版,只做本地签名、没公证);
+另有网页版(Docker,Linux),同一套界面和内核。
 公开仓库,放 GitHub(`eternity4719/Kelpad`)。
 
 ## 常用命令
@@ -15,6 +16,8 @@ npx tauri build --no-bundle    # 桌面发布版 exe,在仓库根的 target/rele
 # 仓库根下
 cargo check --workspace                                         # 三个 crate 一起查
 cargo check -p kelpad-server --target x86_64-unknown-linux-gnu  # 网页版在 Linux 上编不编得过(本机没 Docker,只能这样查)
+# macOS 桌面版编不编得过(本机没 Mac):objc2-exception-helper 要 C 编译器,用假的顶上,check 不链接用不到产物
+CC_aarch64_apple_darwin=<假cc.exe> AR_aarch64_apple_darwin=<假ar.exe> cargo check -p kelpad --target aarch64-apple-darwin
 cargo build -p kelpad-server   # 网页版;本机试跑:KELPAD_PASSWORD=testpass123 KELPAD_PORT=18080 KELPAD_PREVIEW_PORT=18081 target/debug/kelpad-server.exe
 ```
 
@@ -47,7 +50,7 @@ cargo workspace 三个 crate:`core`(内核,不碰 Tauri,Windows 和 Linux 都能
 **加后端命令只改 `core/src/commands.rs` 那张表**(命令名 + 驼峰参数 → JSON),桌面版的 `call` 命令和网页版的 `POST /api/call/<命令>` 都转到它;
 前端一律经 `app/src/lib/ipc.ts`(`call` / `listen` / `ptySpawn` / `fileUrl` / `openExternal`),**界面代码不直接 import `@tauri-apps`**
 (例外:`App.tsx` 拖放和选文件夹、`appearance.ts` 缩放,都先判 `IS_TAURI`)。只有桌面才有的(资源管理器、右键菜单、记事本)走 `desktop()`,
-界面上按 `IS_TAURI` 藏掉入口。路径分隔符用 `ipc.SEP`(网页版跟服务器走),找最后一个分隔符用 `api.lastSep`,别写死 `\\`。
+界面上按 `IS_TAURI` 藏掉入口(只有 Windows 有的再加 `!IS_MAC_APP`)。路径分隔符用 `ipc.SEP`(Mac 桌面版是 `/`,网页版跟服务器走),找最后一个分隔符用 `api.lastSep`,别写死 `\\`。
 
 MCP(`core/src/mcp.rs` + `app/src/hooks/useMcp.ts` + `app/src/lib/termRegistry.ts`):给 Claude Code 这些 AI 操作 Kelpad。
 后端只做 JSON-RPC(Streamable HTTP 里「POST 一条、直接回 JSON」那部分,不推流)和口令核对(`mcp-token` 存配置目录,重启不变),
@@ -91,8 +94,17 @@ tabs 时 `CodeModal` 以 `inline` 嵌进终端区域,中间显示文件还是终
   界面保存时只改这一项、别的内容原样留着;`list_fonts` 读注册表 Fonts 键列出本机字体。
 - `store.rs`:界面状态整份 JSON 存 `state.json`,格式由前端 `lib/state.ts` 定。
 
-桌面版 `app/src-tauri/src/`:`lib.rs` 只做接线(`call` 转内核、终端接 Tauri Channel、启动预览小服务)和 Windows 才有的
-(`open_url`、记事本打开设置);`shell.rs` 是命令行带文件夹、资源管理器右键菜单、在资源管理器中显示。
+桌面版 `app/src-tauri/src/`:`lib.rs` 只做接线(`call` 转内核、终端接 Tauri Channel、启动预览小服务)和桌面才有的
+(`open_url`、用文本编辑器打开设置);`shell.rs` 是命令行带文件夹、资源管理器右键菜单(只有 Windows)、在资源管理器 / 访达中显示。
+平台差异一律 `#[cfg(windows)]` / `#[cfg(target_os = "macos")]` 两路都写(桌面版不在 Linux 上编)。
+
+macOS 桌面版(`macos.rs` + `tauri.macos.conf.json`,后者 Tauri 在 Mac 上自动合并,开打包出 .app / .dmg、本地签名 `-`):
+- 菜单栏自己建:Tauri 自带的有「关闭窗口」Cmd+W,和关文件撞;「编辑」菜单不能删,WebView 里 Cmd+C / V / A 靠它,终端复制粘贴也是(xterm 接复制粘贴事件)。
+- 启动时问登录 shell 要 PATH(从访达打开只有系统目录,Homebrew 的 git 找不到);终端没 LANG 时补 `en_US.UTF-8`(不然中文变问号)。
+- 界面:`ipc.IS_MAC_APP` 时快捷键认 Cmd(`modKey(e)`),Ctrl 留给终端(Ctrl+C 永远是中断);`t()` 自动把文字里的「Ctrl+」显示成「Cmd+」,
+  写快捷键提示照常写 Ctrl。**网页版在 Mac 浏览器里也用 Ctrl**:Cmd+T / W / N 是浏览器的,网页拦不住。
+- 设置里的字体提示列表在 Mac 上是空的(`list_fonts` 只读 Windows 注册表)。
+- 本机测不了,只在 Actions 上编;改了 Mac 相关的,先在 Actions 页面手动跑一次发版 workflow(只编不发)。
 
 网页版 `server/src/`:`main.rs` 路由(`/api/session`、登录、`/api/call/<命令>`、`/api/file?path=` 给图片、`/api/ws`、界面静态文件);
 `auth.rs` 登录(`KELPAD_PASSWORD` 至少 8 位,不设不启动;HttpOnly Cookie;所有登录排队核对,输错停 1 秒再放下一个,并发也只能每秒试一次);

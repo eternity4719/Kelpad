@@ -7,8 +7,20 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 
 export const IS_TAURI = "__TAURI_INTERNALS__" in window;
 
-/** 后端那台机器的路径分隔符:桌面版是 Windows 的 `\`,网页版看服务器(Docker 里是 `/`) */
-export let SEP = "\\";
+/**
+ * 桌面版跑在 macOS 上。快捷键改认 Cmd、不显示资源管理器右键菜单。
+ * 网页版不算,在 Mac 的浏览器里也照旧用 Ctrl:Cmd+T / Cmd+W / Cmd+N 是浏览器自己的,网页拦不住
+ */
+export const IS_MAC_APP = IS_TAURI && /Mac/.test(navigator.userAgent);
+
+/** 快捷键的主修饰键按下没有:Mac 桌面版看 Cmd,别的看 Ctrl */
+export const modKey = (e: { ctrlKey: boolean; metaKey: boolean }) => (IS_MAC_APP ? e.metaKey : e.ctrlKey);
+
+/** 界面上写的快捷键:Mac 桌面版把「Ctrl+」换成「Cmd+」 */
+export const keyLabel = (s: string) => (IS_MAC_APP ? s.replace(/Ctrl\+/g, "Cmd+") : s);
+
+/** 后端那台机器的路径分隔符:桌面版 Windows 是 `\`、macOS 是 `/`,网页版看服务器(Docker 里是 `/`) */
+export let SEP = IS_TAURI && !IS_MAC_APP ? "\\" : "/";
 /** 网页版打开项目时文件夹选择框从哪开始 */
 export let WORKSPACE = "";
 
@@ -19,7 +31,7 @@ export type Session = { loggedIn: boolean; workspace: string; sep: string; versi
 
 /** 启动时先调:网页版问服务器登录没有、分隔符是什么。桌面版直接算登录了 */
 export async function initSession(): Promise<Session> {
-  if (IS_TAURI) return { loggedIn: true, workspace: "", sep: "\\", version: "" };
+  if (IS_TAURI) return { loggedIn: true, workspace: "", sep: SEP, version: "" };
   const s = (await (await fetch("/api/session")).json()) as Session;
   SEP = s.sep;
   WORKSPACE = s.workspace;

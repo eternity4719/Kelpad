@@ -10,7 +10,7 @@ import { UnicodeGraphemesAddon } from "@xterm/addon-unicode-graphemes";
 import { WebglAddon } from "@xterm/addon-webgl";
 import "@xterm/xterm/css/xterm.css";
 import { decodeBase64, ptyKill, ptyResize, ptySpawn, ptyWrite } from "../lib/api";
-import { openExternal } from "../lib/ipc";
+import { IS_MAC_APP, modKey, openExternal } from "../lib/ipc";
 import { APPEARANCE_EVENT, terminalFont } from "../lib/appearance";
 import { getTheme, terminalSearchColors, terminalTheme, THEME_EVENT } from "../lib/themes";
 import { registerTerminal, runStartupCommand, unregisterTerminal } from "../lib/termRegistry";
@@ -94,21 +94,22 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
     t.attachCustomKeyEventHandler((e) => {
       if (e.type !== "keydown") return true;
       const key = e.key.toLowerCase();
-      // Ctrl+F 在终端输出里找字(和 VS Code 的终端一样,不发给程序)
-      if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === "KeyF") {
+      // Ctrl+F(Mac 桌面版 Cmd+F)在终端输出里找字(和 VS Code 的终端一样,不发给程序)
+      if (modKey(e) && !e.shiftKey && !e.altKey && e.code === "KeyF") {
         // 拦住浏览器自己的页内查找(网页版;桌面版已经在窗口配置里关了 WebView2 的快捷键),不然弹出两个搜索框
         e.preventDefault();
         setFinding(true);
         requestAnimationFrame(() => findInput.current?.select());
         return false;
       }
+      // Mac 桌面版:Cmd+C / Cmd+V 走系统「编辑」菜单的复制粘贴(xterm 自己接复制粘贴事件),Ctrl+C / Ctrl+V 原样发给程序
       // 有选中文字时 Ctrl+C 是复制,没选中照常发中断
-      if (e.ctrlKey && !e.altKey && key === "c" && t.hasSelection()) {
+      if (!IS_MAC_APP && e.ctrlKey && !e.altKey && key === "c" && t.hasSelection()) {
         copySelection();
         return false;
       }
       // Ctrl+V / Ctrl+Shift+V 交给浏览器的粘贴事件,xterm 会按括号粘贴模式发给程序
-      if (e.ctrlKey && !e.altKey && key === "v") return false;
+      if (!IS_MAC_APP && e.ctrlKey && !e.altKey && key === "v") return false;
       // Shift+Enter 发换行符(= Ctrl+J):在 Claude Code 里是换行不发送,在 shell 里和回车一样
       if (e.shiftKey && !e.ctrlKey && !e.altKey && e.key === "Enter") {
         void ptyWrite(id, "\n");

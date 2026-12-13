@@ -18,6 +18,7 @@ import { baseName } from "../../lib/api";
 import { gitCommit, gitLog, gitRemote, splitChanges, type Change, type Commit, type GitStatus } from "../../lib/git";
 import { HistoryList } from "./HistoryList";
 import { t } from "../../lib/i18n";
+import { modKey } from "../../lib/ipc";
 
 type Props = {
   root: string;
@@ -177,7 +178,7 @@ export function GitPanel(props: Props) {
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && e.ctrlKey) {
+            if (e.key === "Enter" && modKey(e)) {
               e.preventDefault();
               void doCommit();
             }

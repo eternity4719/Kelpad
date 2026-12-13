@@ -1,8 +1,13 @@
-//! 和 Windows 外壳打交道:命令行带文件夹启动、资源管理器右键菜单「用 Kelpad 打开」、在资源管理器中显示文件。
+//! 和系统外壳打交道:命令行带文件夹启动、在资源管理器 / 访达中显示文件、资源管理器右键菜单「用 Kelpad 打开」(只有 Windows)。
 
+#[cfg(windows)]
 use kelpad_core::proc;
+#[cfg(windows)]
 use std::os::windows::process::CommandExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(windows)]
+use std::path::PathBuf;
+#[cfg(windows)]
 use std::process::Command;
 
 /// 命令行参数里第一个存在的文件夹(相对路径按 cwd 算);右键菜单、`Kelpad.exe D:\proj` 都走这里
@@ -29,47 +34,71 @@ pub fn startup_folder() -> Option<String> {
     folder_arg(&args, &cwd)
 }
 
-/// 在资源管理器里打开所在文件夹并选中它
+/// 在资源管理器 / 访达里打开所在文件夹并选中它
 #[tauri::command]
 pub fn reveal_in_explorer(path: String) -> Result<(), String> {
     // /select, 后面的路径要和它连成一个参数、整体带引号,Command::arg 的转义方式 explorer 不认,只能 raw_arg
-    Command::new("explorer.exe")
+    #[cfg(windows)]
+    return Command::new("explorer.exe")
         .raw_arg(format!("/select,\"{path}\""))
         .creation_flags(proc::CREATE_BREAKAWAY_FROM_JOB)
         .spawn()
         .map(drop)
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string());
+    #[cfg(target_os = "macos")]
+    return crate::macos::open(&["-R", &path]);
 }
 
-// ---------- 资源管理器右键菜单 ----------
+// ---------- 资源管理器右键菜单(macOS 没有,界面上不显示这一项) ----------
+
+#[cfg(not(windows))]
+#[tauri::command]
+pub fn context_menu_enabled() -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+pub fn set_context_menu(_enable: bool, _label: String) -> Result<(), String> {
+    Err(kelpad_core::tr!("只有 Windows 有右键菜单", "The context menu is Windows only"))
+}
+
+#[cfg(not(windows))]
+pub fn sync_context_menu() {}
 
 /// 右键文件夹图标、文件夹空白处各一个
+#[cfg(windows)]
 const MENU_KEYS: [(&str, &str); 2] = [
     (r"HKCU\Software\Classes\Directory\shell\Kelpad", "%1"),
     (r"HKCU\Software\Classes\Directory\Background\shell\Kelpad", "%V"),
 ];
 
+#[cfg(windows)]
 fn reg(args: &[&str]) -> bool {
     proc::hidden(Path::new("reg.exe")).args(args).output().map(|o| o.status.success()).unwrap_or(false)
 }
 
+#[cfg(windows)]
 fn exe() -> Result<PathBuf, String> {
     std::env::current_exe().map_err(|e| e.to_string())
 }
 
 /// 右键菜单里现在登记的是哪个 exe(没登记返回 None)
+#[cfg(windows)]
 fn registered_command() -> Option<String> {
     let key = format!(r"{}\command", MENU_KEYS[0].0);
     let out = proc::hidden(Path::new("reg.exe")).args(["query", &key, "/ve"]).output().ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
+#[cfg(windows)]
 #[tauri::command]
 pub fn context_menu_enabled() -> bool {
     registered_command().is_some()
 }
 
 /// 开:写 HKCU(不用管理员);关:整个删掉。label 是菜单上显示的字,跟着界面语言
+#[cfg(windows)]
 #[tauri::command]
 pub fn set_context_menu(enable: bool, label: String) -> Result<(), String> {
     if !enable {
@@ -94,6 +123,7 @@ pub fn set_context_menu(enable: bool, label: String) -> Result<(), String> {
 }
 
 /// 启动时:右键菜单开着、但登记的不是现在这个 exe(免安装版挪过位置),改成现在的路径
+#[cfg(windows)]
 pub fn sync_context_menu() {
     let (Some(current), Ok(exe)) = (registered_command(), exe()) else {
         return;

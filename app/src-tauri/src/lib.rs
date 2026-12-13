@@ -1,13 +1,19 @@
-//! 桌面版:逻辑都在 kelpad-core,这里只把它接到 Tauri 上,再加几样只有 Windows 桌面才有的
-//! (资源管理器、右键菜单、记事本打开设置、窗口)。
+//! 桌面版(Windows、macOS):逻辑都在 kelpad-core,这里只把它接到 Tauri 上,再加几样只有桌面才有的
+//! (资源管理器 / 访达、右键菜单、用文本编辑器打开设置、窗口、macOS 的菜单栏)。
 
+#[cfg(windows)]
 mod conpty;
+#[cfg(target_os = "macos")]
+mod macos;
 mod shell;
 
 use kelpad_core::commands::Core;
 use kelpad_core::pty::{PtyEvent, Ptys};
-use kelpad_core::{preview, proc, settings};
+#[cfg(windows)]
+use kelpad_core::proc;
+use kelpad_core::{preview, settings};
 use serde_json::Value;
+#[cfg(windows)]
 use std::path::Path;
 use std::sync::Arc;
 use tauri::ipc::Channel;
@@ -55,15 +61,21 @@ fn open_url(url: String) -> Result<(), String> {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return Err(kelpad_core::tr!("只能打开网页地址:{url}", "Only web addresses can be opened: {url}"));
     }
-    proc::spawn_detached("explorer.exe", Path::new(&url)).map_err(|e| e.to_string())
+    #[cfg(windows)]
+    return proc::spawn_detached("explorer.exe", Path::new(&url)).map_err(|e| e.to_string());
+    #[cfg(target_os = "macos")]
+    return macos::open(&[&url]);
 }
 
-/// 用记事本打开设置文件
+/// 用文本编辑器打开设置文件(Windows 记事本,macOS 默认的文本编辑器)
 #[tauri::command]
 fn open_settings(core: State<'_, Core>) -> Result<(), String> {
     settings::load(&core.config_dir);
     let path = settings::settings_path(&core.config_dir)?;
-    proc::spawn_detached("notepad.exe", &path).map_err(|e| e.to_string())
+    #[cfg(windows)]
+    return proc::spawn_detached("notepad.exe", &path).map_err(|e| e.to_string());
+    #[cfg(target_os = "macos")]
+    return macos::open(&["-t", &path.to_string_lossy()]);
 }
 
 fn setup_core(app: &AppHandle) -> Result<Core, Box<dyn std::error::Error>> {
@@ -84,11 +96,21 @@ fn setup_core(app: &AppHandle) -> Result<Core, Box<dyn std::error::Error>> {
 }
 
 pub fn run() {
-    proc::contain_children();
-    // 开第一个终端之前:换成自带的新版 ConPTY(系统自带的会把灰色的「暗淡」字变成白的)
-    conpty::use_bundled();
+    #[cfg(windows)]
+    {
+        proc::contain_children();
+        // 开第一个终端之前:换成自带的新版 ConPTY(系统自带的会把灰色的「暗淡」字变成白的)
+        conpty::use_bundled();
+    }
+    // 从访达、程序坞打开的程序 PATH 只有系统那几个目录,git、Homebrew 装的命令找不到;起任何线程之前补上
+    #[cfg(target_os = "macos")]
+    macos::use_login_path();
     shell::sync_context_menu();
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Tauri 自带的 macOS 菜单有「关闭窗口」(Cmd+W),会和 Kelpad 的 Cmd+W(关文件)撞,换成自己的
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(macos::menu);
+    builder
         // 必须第一个注册:再开一个 Kelpad 时把参数(右键菜单传来的文件夹)交给已经开着的这个,自己退出
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             if let Some(w) = app.get_webview_window("main") {

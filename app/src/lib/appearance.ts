@@ -25,7 +25,7 @@ export const LIMITS = { ui: [10, 22], code: [9, 32], term: [9, 32] } as const;
 
 /** 首选字体后面接的兜底:中文落到雅黑 */
 const UI_STACK = `"Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`;
-const CODE_STACK = `"Cascadia Mono", Consolas, "Microsoft YaHei", monospace`;
+const CODE_STACK = `"Cascadia Mono", Consolas, "SF Mono", Menlo, "Microsoft YaHei", "PingFang SC", monospace`;
 
 export const EMPTY: Appearance = { language: null, theme: null, codeLayout: null, uiFont: null, uiSize: null, codeFont: null, codeSize: null, termFont: null, termSize: null };
 

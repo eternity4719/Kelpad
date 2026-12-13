@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import { baseName, lastSep, listShells, pathIsDir, pathKey, relativePath, trimSep, revealInExplorer, startupFolder, type Entry, type ShellInfo } from "./lib/api";
-import { IS_TAURI, listen, setWindowTitle } from "./lib/ipc";
+import { IS_MAC_APP, IS_TAURI, listen, modKey, setWindowTitle } from "./lib/ipc";
 import { FolderPicker } from "./components/FolderPicker";
 import { Copy, FileText, FolderOpen, SquareTerminal } from "lucide-react";
 import { ContextMenu } from "./components/ContextMenu";
@@ -187,6 +187,7 @@ export function App() {
 
   const [treeMenu, setTreeMenu] = useState<{ entry: Entry; x: number; y: number } | null>(null);
   const openTreeMenu = useCallback((entry: Entry, x: number, y: number) => setTreeMenu({ entry, x, y }), []);
+  const revealLabel = IS_MAC_APP ? t("在访达中显示") : t("在资源管理器中显示");
 
   // 拖文件夹进窗口加成项目,拖文件进来在代码窗里打开
   const [dropping, setDropping] = useState(false);
@@ -384,51 +385,53 @@ export function App() {
         e.preventDefault();
         e.stopPropagation();
       };
-      if (e.ctrlKey && e.shiftKey && key === "t" && project) {
+      // Mac 桌面版认 Cmd(下面写的 Ctrl 都是指它);Mac 上的 Ctrl 留给终端
+      const mod = modKey(e);
+      if (mod && e.shiftKey && key === "t" && project) {
         take();
         showTerminal();
         terms.open(project.id);
         return;
       }
-      if (e.ctrlKey && e.shiftKey && key === "f" && project) {
+      if (mod &&e.shiftKey && key === "f" && project) {
         take();
         setModal({ kind: "search" });
         return;
       }
-      if (e.ctrlKey && e.shiftKey && key === "g") {
+      if (mod &&e.shiftKey && key === "g") {
         take();
         toggleGit();
         return;
       }
-      if (e.ctrlKey && !e.shiftKey && key === ",") {
+      if (mod &&!e.shiftKey && key === ",") {
         take();
         setModal({ kind: "settings" });
         return;
       }
       // Ctrl+K Ctrl+T 选主题(和 Zed、VS Code 一样)。Ctrl+K 本身不拦,照常发给终端(shell 里是删到行尾)
-      if (e.ctrlKey && !e.shiftKey && key === "k") {
+      if (mod &&!e.shiftKey && key === "k") {
         chordAt.current = Date.now();
         return;
       }
-      if (e.ctrlKey && !e.shiftKey && key === "t" && Date.now() - chordAt.current < 1500) {
+      if (mod &&!e.shiftKey && key === "t" && Date.now() - chordAt.current < 1500) {
         take();
         chordAt.current = 0;
         setModal({ kind: "theme" });
         return;
       }
-      if (e.ctrlKey && !e.shiftKey && key === "p" && project) {
+      if (mod &&!e.shiftKey && key === "p" && project) {
         take();
         setModal({ kind: "quickOpen" });
         return;
       }
       // 代码窗开着时 Ctrl+W 关当前文件;没开时不拦(终端里 Ctrl+W 是删一个词)
-      if (e.ctrlKey && !e.shiftKey && key === "w" && (modal?.kind === "code" || (shownFile && !modal))) {
+      if (mod &&!e.shiftKey && key === "w" && (modal?.kind === "code" || (shownFile && !modal))) {
         take();
         if (view.activeFile) closeFile(view.activeFile);
         return;
       }
       // 网页刷新会把所有终端的界面丢掉、后端进程却还在,禁掉
-      if (e.key === "F5" || (e.ctrlKey && !e.shiftKey && key === "r" && !inTerminal)) e.preventDefault();
+      if (e.key === "F5" || (mod && !e.shiftKey && key === "r" && !inTerminal)) e.preventDefault();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -720,9 +723,9 @@ export function App() {
             ...(IS_TAURI
               ? [
                   {
-                    label: t("在资源管理器中显示"),
+                    label: revealLabel,
                     icon: <FolderOpen size={14} />,
-                    onClick: () => void revealInExplorer(treeMenu.entry.path).catch((e) => toast("error", t("在资源管理器中显示"), String(e))),
+                    onClick: () => void revealInExplorer(treeMenu.entry.path).catch((e) => toast("error", revealLabel, String(e))),
                   },
                 ]
               : []),

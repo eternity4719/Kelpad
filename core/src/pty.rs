@@ -61,17 +61,36 @@ pub fn list_shells() -> Vec<ShellInfo> {
     shells
 }
 
+/// id、名字、可能装在哪(按顺序找第一个存在的;fish 在 Mac 上一般是 Homebrew 装的)
 #[cfg(unix)]
-const UNIX_SHELLS: [(&str, &str, &str); 4] =
-    [("bash", "Bash", "/bin/bash"), ("zsh", "Zsh", "/bin/zsh"), ("fish", "Fish", "/usr/bin/fish"), ("sh", "sh", "/bin/sh")];
+const UNIX_SHELLS: [(&str, &str, &[&str]); 4] = [
+    ("bash", "Bash", &["/bin/bash"]),
+    ("zsh", "Zsh", &["/bin/zsh"]),
+    ("fish", "Fish", &["/usr/bin/fish", "/opt/homebrew/bin/fish", "/usr/local/bin/fish"]),
+    ("sh", "sh", &["/bin/sh"]),
+];
+
+/// 排第一当默认的:macOS 的默认 shell 是 zsh(系统自带的 bash 停在 3.2),Linux 用 bash
+#[cfg(unix)]
+const DEFAULT_SHELL: &str = if cfg!(target_os = "macos") { "zsh" } else { "bash" };
+
+#[cfg(unix)]
+fn shell_path(candidates: &[&'static str]) -> Option<&'static str> {
+    candidates.iter().copied().find(|p| Path::new(p).exists())
+}
 
 #[cfg(unix)]
 pub fn list_shells() -> Vec<ShellInfo> {
-    UNIX_SHELLS
+    let mut shells: Vec<ShellInfo> = UNIX_SHELLS
         .iter()
-        .filter(|(_, _, path)| Path::new(path).exists())
+        .filter(|(_, _, paths)| shell_path(paths).is_some())
         .map(|&(id, label, _)| ShellInfo { id, label })
-        .collect()
+        .collect();
+    if let Some(i) = shells.iter().position(|s| s.id == DEFAULT_SHELL) {
+        let s = shells.remove(i);
+        shells.insert(0, s);
+    }
+    shells
 }
 
 #[cfg(windows)]
@@ -98,15 +117,21 @@ fn command_for(shell: &str) -> Result<CommandBuilder, String> {
     Ok(cmd)
 }
 
-/// Linux:登录式交互 shell(读 ~/.profile,PATH 这些和 ssh 进去一样)
+/// Linux / macOS:登录式交互 shell(读 ~/.profile、~/.zprofile,PATH 这些和 ssh 进去、和系统终端一样)
 #[cfg(unix)]
 fn command_for(shell: &str) -> Result<CommandBuilder, String> {
-    let Some((_, _, path)) = UNIX_SHELLS.iter().find(|(id, _, _)| *id == shell) else {
+    let path = UNIX_SHELLS.iter().find(|(id, _, _)| *id == shell).and_then(|(_, _, paths)| shell_path(paths));
+    let Some(path) = path else {
         return Err(crate::tr!("不认识的终端类型:{shell}", "Unknown shell: {shell}"));
     };
     let mut c = CommandBuilder::new(path);
     if shell != "sh" {
         c.arg("-l");
+    }
+    // 从访达打开的程序没有 LANG,shell 按 C 语言环境跑,中文显示成问号、输入法打不进中文(系统终端会自己设上)
+    #[cfg(target_os = "macos")]
+    if std::env::var_os("LANG").is_none() && std::env::var_os("LC_ALL").is_none() {
+        c.env("LANG", "en_US.UTF-8");
     }
     Ok(c)
 }

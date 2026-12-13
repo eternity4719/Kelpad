@@ -11,13 +11,14 @@
 多标签终端 · 目录树 · 高亮看代码 · Git 面板 · HTML 预览,切项目一下就换整套,终端进程一直在后台跑。<br>
 给「主要在终端里写代码(比如用 Claude Code、Codex),偶尔要翻翻代码、看看改了什么」的人做的:<br>
 比 Windows 自带的终端多了目录、代码和 Git,又没有 IDE 那么重。<br>
-Windows 上是一个免安装的 exe;放到服务器上用 Docker 跑,浏览器打开就是同一套界面。
+Windows 上是一个免安装的 exe,macOS 上是一个 dmg;放到服务器上用 Docker 跑,浏览器打开就是同一套界面。
 
 [![Release](https://img.shields.io/github/v/release/eternity4719/Kelpad?style=for-the-badge&color=10b981&label=最新版本)](https://github.com/eternity4719/Kelpad/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/eternity4719/Kelpad/total?style=for-the-badge&color=14b8a6&label=下载)](https://github.com/eternity4719/Kelpad/releases)
 [![Stars](https://img.shields.io/github/stars/eternity4719/Kelpad?style=for-the-badge&color=22d3ee&label=Star)](https://github.com/eternity4719/Kelpad/stargazers)
 <br>
 ![Windows](https://img.shields.io/badge/Windows_10%20%2F%2011-0078D4?style=flat-square&logo=windows&logoColor=white)
+![macOS](https://img.shields.io/badge/macOS_11+-000000?style=flat-square&logo=apple&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-网页版-2496ED?style=flat-square&logo=docker&logoColor=white)
 ![Tauri](https://img.shields.io/badge/Tauri_2-24C8DB?style=flat-square&logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)
@@ -145,13 +146,19 @@ flowchart LR
 
 ## 🚀 开始用
 
-1. 在 [Releases](https://github.com/eternity4719/Kelpad/releases/latest) 下载 `Kelpad-<版本>-windows-x64.exe`(要在服务器上用看下一节的网页版)。
-2. 放到任意文件夹,双击运行,不用安装。
-3. 点「添加项目文件夹」选一个项目,下面的终端就已经开在项目目录里了。
+1. 在 [Releases](https://github.com/eternity4719/Kelpad/releases/latest) 下载(要在服务器上用看下一节的网页版):
+   - Windows:`Kelpad-<版本>-windows-x64.exe`,放到任意文件夹,双击运行,不用安装。
+   - macOS:`Kelpad-<版本>-macos-universal.dmg`(Apple 芯片和 Intel 都能用),打开后把 Kelpad 拖进「应用程序」。
+2. 点「添加项目文件夹」选一个项目,下面的终端就已经开在项目目录里了。
 
 > [!NOTE]
-> 需要 Windows 10 或 11,以及微软的 WebView2 运行时。Windows 11 自带;Windows 10 装过新版 Edge 一般也有了,
+> Windows 需要 10 或 11,以及微软的 WebView2 运行时。Windows 11 自带;Windows 10 装过新版 Edge 一般也有了,
 > 打不开的话去 [WebView2 下载页](https://developer.microsoft.com/microsoft-edge/webview2/) 装「常青版」。
+
+> [!IMPORTANT]
+> macOS 版没有经过 Apple 公证(要付费的开发者账号),第一次打开会被系统拦下,提示「无法验证开发者」或「Apple 无法检查其是否包含恶意软件」。
+> 点「完成」关掉提示,到「系统设置 → 隐私与安全性」,在下面找到 Kelpad 那一行点「仍要打开」,以后就能正常双击了。
+> 嫌麻烦也可以在终端里跑一次 `xattr -cr /Applications/Kelpad.app`。macOS 版需要 11 或更新的系统,快捷键里的 <kbd>Ctrl</kbd> 都换成 <kbd>Cmd</kbd>。
 
 ## 🌐 网页版(Docker)
 
@@ -205,6 +212,9 @@ B 那边的 cc 只读 B 自己的 `CLAUDE.md` / `AGENTS.md`,A 这边的上下文
   每个终端的环境变量里有它自己的编号 `KELPAD_TERMINAL_ID`,在 Kelpad 终端里跑的 cc 做完活可以自己标「完成」。
 
 ## ⌨️ 快捷键
+
+macOS 版把下面的 <kbd>Ctrl</kbd> 都换成 <kbd>Cmd</kbd>,<kbd>Ctrl</kbd> 留给终端(<kbd>Ctrl</kbd> + <kbd>C</kbd> 始终是中断程序,复制粘贴用 <kbd>Cmd</kbd> + <kbd>C</kbd> / <kbd>V</kbd>)。
+网页版不管在什么电脑的浏览器里都用 <kbd>Ctrl</kbd>:<kbd>Cmd</kbd> + <kbd>T</kbd> / <kbd>W</kbd> 是浏览器自己的,网页拦不住。
 
 | 快捷键 | 作用 |
 |---|---|
@@ -262,6 +272,8 @@ npx tauri dev                 # 开发模式,改了界面自动刷新
 npx tauri build --no-bundle   # 出发布版:target\release\Kelpad.exe
 ```
 
+macOS 上 `npx tauri build` 出 `.app` 和 `.dmg`(在 `target/release/bundle/` 下),要先装 Xcode 命令行工具(`xcode-select --install`)。
+
 网页版:先在 `app` 里 `npm run build`(界面会编进程序),再在仓库根目录 `cargo build --release -p kelpad-server`,
 `KELPAD_PASSWORD=... target/release/kelpad-server` 跑起来。
 
@@ -269,7 +281,7 @@ npx tauri build --no-bundle   # 出发布版:target\release\Kelpad.exe
 <summary><b>目录结构</b></summary>
 
 ```
-core/src/                  内核(桌面版和网页版共用,Windows 和 Linux 都能编)
+core/src/                  内核(桌面版和网页版共用,Windows、macOS、Linux 都能编)
 ├─ commands.rs             界面调后端的命令总表
 ├─ pty.rs                  伪终端
 ├─ git.rs                  Git 操作
@@ -287,14 +299,14 @@ app/
 │  │  └─ git/              Git 面板、diff、提交详情、分支、远端
 │  ├─ hooks/               Git 状态、终端标签、MCP、自定义状态栏、提示
 │  └─ lib/                 ipc.ts(桌面 / 网页的分界)、后端接口、语言高亮表、编辑器配色、分支线算法、多语言
-└─ src-tauri/src/          桌面版:把内核接到 Tauri 上,加资源管理器、右键菜单这些 Windows 才有的
+└─ src-tauri/src/          桌面版:把内核接到 Tauri 上,加资源管理器、右键菜单这些 Windows 才有的,macOS 的菜单栏(macos.rs)
 ```
 
 </details>
 
 ## 📦 发版
 
-改 `app/src-tauri/tauri.conf.json` 里的版本号推到 `main`,GitHub Actions 自动编 Windows 程序和网页版(Linux x64 / arm64 程序、
+改 `app/src-tauri/tauri.conf.json` 里的版本号推到 `main`,GitHub Actions 自动编 Windows 程序、macOS dmg 和网页版(Linux x64 / arm64 程序、
 Docker 镜像 `ghcr.io/eternity4719/kelpad`)、打标签、发布 Release,
 发布说明取 `.github/release-notes/v<版本号>.md`。所有下载文件都由 Actions 从对应版本的源码构建,附带 `SHA256SUMS.txt`。
 
