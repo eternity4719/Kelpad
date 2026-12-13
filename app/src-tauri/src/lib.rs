@@ -12,6 +12,7 @@ use std::path::Path;
 use std::sync::Arc;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_window_state::StateFlags;
 
 /// 界面调后端的通用入口,命令表在 kelpad_core::commands
 #[tauri::command]
@@ -98,12 +99,29 @@ pub fn run() {
                 let _ = app.emit("open-folder", dir);
             }
         }))
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        // 记位置、大小、是否最大化,但不管「显示没有」:窗口要等界面按主题上完色再显示(见下面 setup 和 main.tsx),
+        // 让它恢复「显示」会提前把还没上色的窗口弹出来,浅色主题启动时闪一下深色
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .manage(Ptys::default())
         .setup(|app| {
             let core = setup_core(app.handle())?;
             app.manage(core);
+            // 兜底:界面正常会在上完色后自己让窗口显示;万一出错没发,3 秒后这里显示,不会开着程序却看不见窗口
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(3));
+                if let Some(w) = handle.get_webview_window("main")
+                    && !w.is_visible().unwrap_or(true)
+                {
+                    let _ = w.show();
+                    let _ = w.set_focus();
+                }
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

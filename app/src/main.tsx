@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { Login } from "./components/Login";
-import { initSession } from "./lib/ipc";
+import { initSession, showWindowWhenPainted } from "./lib/ipc";
 import { applyCachedTheme } from "./lib/themes";
 import "./styles.css";
 
@@ -19,6 +19,7 @@ async function start() {
     return;
   }
   root.render(<App />);
+  showWindowWhenPainted();
 }
 
 void start();

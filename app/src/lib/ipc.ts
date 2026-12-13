@@ -178,6 +178,18 @@ export function openExternal(url: string) {
   return Promise.resolve();
 }
 
+/** 桌面版窗口启动时是藏着的(tauri.conf.json 的 visible: false),界面按主题画出第一帧再显示,浅色主题就不会先闪一下深色 */
+export function showWindowWhenPainted() {
+  if (!IS_TAURI) return;
+  // 两帧之后:第一帧排版,第二帧已经画上屏
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const w = getCurrentWindow();
+      void w.show().then(() => w.setFocus());
+    }),
+  );
+}
+
 export function setWindowTitle(title: string) {
   if (IS_TAURI) {
     void getCurrentWindow().setTitle(title);
