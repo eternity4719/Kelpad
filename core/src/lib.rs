@@ -6,6 +6,7 @@ pub mod files;
 pub mod git;
 pub mod i18n;
 pub mod lsp;
+pub mod mcp;
 pub mod preview;
 pub mod proc;
 pub mod pty;

@@ -14,6 +14,7 @@ import { lspStopRoot, openSettings, pathKey } from "./lib/lsp";
 import { emptyView, persistSoon, readPersisted, type Persisted, type ProjectView } from "./lib/state";
 import { applyAppearance, EMPTY as EMPTY_APPEARANCE, loadAppearance, saveAppearance, type Appearance } from "./lib/appearance";
 import { ThemePicker } from "./components/ThemePicker";
+import { useMcp } from "./hooks/useMcp";
 import { SettingsModal } from "./components/SettingsModal";
 import { t, useLang } from "./lib/i18n";
 import { useGitStatus } from "./hooks/useGitStatus";
@@ -133,6 +134,23 @@ export function App() {
     [update],
   );
 
+  const stRef = useRef(st);
+  stRef.current = st;
+
+  /** MCP 用:项目不在列表里就加上(activate = 顺便切过去),返回项目 id */
+  const ensureProject = useCallback(
+    (path: string, activate: boolean) => {
+      const existing = stRef.current?.projects.find((p) => pathKey(p.path) === pathKey(path));
+      const id = existing?.id ?? crypto.randomUUID();
+      update((s) => {
+        const projects = s.projects.some((p) => p.id === id) ? s.projects : [...s.projects, { id, name: baseName(path), path }];
+        return { ...s, projects, activeId: activate ? id : s.activeId };
+      });
+      return id;
+    },
+    [update],
+  );
+
   const addProject = useCallback(async () => {
     // 网页版选不了服务器上的文件夹,用自己的选择框
     if (!IS_TAURI) return setModal({ kind: "folderPicker" });
@@ -227,6 +245,17 @@ export function App() {
   );
 
   const openRel = useCallback((rel: string) => root && openFile(absPath(root, rel)), [root, openFile]);
+
+  // AI 经 MCP 操作 Kelpad:开项目、开终端、读屏幕(工具定义在 core/src/mcp.rs)
+  useMcp({
+    projects: st?.projects ?? [],
+    activeId: st?.activeId ?? null,
+    ensureProject,
+    openAt,
+    terms: terms.terms,
+    openTerminal: (pid, label) => terms.open(pid, undefined, undefined, label),
+    closeTerminal: terms.close,
+  });
 
   const closeFile = useCallback(
     (path: string) =>

@@ -1,13 +1,13 @@
-// 设置弹窗,分三段:外观(主题、语言)、字体和字号(界面文字 / 代码窗 / 终端各一行)、其他。
+// 设置弹窗,分几段:外观(主题、语言)、字体和字号(界面文字 / 代码窗 / 终端各一行)、AI 接入(MCP)、其他。
 // 改了立刻生效,停手半秒自动保存;Git、语言服务这些不常改的还是手写 settings.json,这里留个按钮用记事本打开
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, FileJson, Minus, Moon, Plus, RotateCcw, Sun } from "lucide-react";
+import { ChevronRight, Copy, FileJson, Minus, Moon, Plus, RotateCcw, Sun } from "lucide-react";
 import { applyAppearance, DEFAULTS, EMPTY, LIMITS, listFonts, saveAppearance, type Appearance } from "../lib/appearance";
 import { openSettings } from "../lib/lsp";
 import { FontPicker } from "./FontPicker";
 import { LANG_OPTIONS, t } from "../lib/i18n";
 import { contextMenuEnabled, setContextMenu } from "../lib/api";
-import { IS_TAURI } from "../lib/ipc";
+import { call, IS_TAURI } from "../lib/ipc";
 import { themeById } from "../lib/themes";
 import { Modal } from "./Modal";
 
@@ -47,9 +47,18 @@ export function SettingsModal({ initial, onChange, onError, onPickTheme, onClose
   /** 资源管理器右键菜单开没开;null = 还没查到 */
   const [menuOn, setMenuOn] = useState<boolean | null>(null);
 
+  /** MCP 服务:地址和口令(拼接入命令用);url 为空就是没起来 */
+  const [mcp, setMcp] = useState<{ url: string | null; token: string; error: string | null } | null>(null);
+  const [copied, setCopied] = useState(false);
+
   useEffect(() => {
     void listFonts().then(setFonts);
     if (IS_TAURI) void contextMenuEnabled().then(setMenuOn);
+    void call<{ token: string; port: number | null; error: string | null }>("mcp_info").then((info) => {
+      // 桌面版单独听本机一个端口;网页版挂在自己地址的 /mcp 下
+      const url = IS_TAURI ? (info.port ? `http://127.0.0.1:${info.port}/mcp` : null) : `${location.origin}/mcp`;
+      setMcp({ url, token: info.token, error: info.error });
+    });
   }, []);
 
   const update = (next: Appearance) => {
@@ -172,6 +181,34 @@ export function SettingsModal({ initial, onChange, onError, onPickTheme, onClose
             </div>
           );
         })}
+
+        <h3 className="settings-section">{t("AI 接入(MCP)")}</h3>
+        <div className="setting-line">
+          <div className="setting-label">
+            <b>{t("让 Claude Code 操作 Kelpad")}</b>
+            <span className="dim small">
+              {t("接上后 AI 能打开项目、开终端跑命令(比如在别的项目里另开一个 cc)、读终端屏幕;只能往它自己开的终端里输入。")}
+            </span>
+            <span className="dim small">
+              {mcp === null
+                ? t("读取中…")
+                : mcp.url
+                  ? t("服务地址 {url}", { url: mcp.url })
+                  : t("没起来:{error}", { error: mcp.error ?? "" })}
+            </span>
+          </div>
+          <button
+            className="ghost-btn small"
+            disabled={!mcp?.url}
+            onClick={() => {
+              if (!mcp?.url) return;
+              const cmd = `claude mcp add --transport http --scope user kelpad ${mcp.url} --header "Authorization: Bearer ${mcp.token}"`;
+              void navigator.clipboard.writeText(cmd).then(() => setCopied(true));
+            }}
+          >
+            <Copy size={13} /> {copied ? t("已复制,到终端里粘贴执行") : t("复制接入命令")}
+          </button>
+        </div>
 
         {IS_TAURI && (
           <>

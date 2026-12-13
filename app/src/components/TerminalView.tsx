@@ -11,6 +11,7 @@ import "@xterm/xterm/css/xterm.css";
 import { decodeBase64, ptyKill, ptyResize, ptySpawn, ptyWrite } from "../lib/api";
 import { APPEARANCE_EVENT, terminalFont } from "../lib/appearance";
 import { getTheme, terminalSearchColors, terminalTheme, THEME_EVENT } from "../lib/themes";
+import { registerTerminal, runStartupCommand, unregisterTerminal } from "../lib/termRegistry";
 // 这个文件里 t 是终端对象,翻译函数换个名字
 import { t as tr } from "../lib/i18n";
 
@@ -70,8 +71,12 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
       // 显卡不支持就用默认的 DOM 渲染
     }
     term.current = t;
+    registerTerminal(id, t);
     fit.current = f;
-    f.fit();
+    // 藏着开的(AI 经 MCP 在别的项目里开的)量不出尺寸,硬量会量成十来列宽,里面跑的程序(cc)全挤成一条;
+    // 先给个常见大小,切过去显示时再按实际大小量(见下面 slot 那段)
+    if (host.current!.offsetParent === null) t.resize(120, 40);
+    else f.fit();
 
     const copySelection = () => {
       void navigator.clipboard.writeText(t.getSelection());
@@ -128,7 +133,10 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
       }
       t.write(`\r\n\x1b[90m${tr("[进程已退出,代码 {code}]", { code: e.code })}\x1b[0m\r\n`);
       callbacks.current.onExit(e.code);
-    }).catch((err) => t.write(`\x1b[31m${String(err)}\x1b[0m\r\n`));
+    })
+      // 经 MCP 开的、带了命令的(比如 claude):shell 起来就执行
+      .then(() => runStartupCommand(id))
+      .catch((err) => t.write(`\x1b[31m${String(err)}\x1b[0m\r\n`));
 
     // 容器尺寸变了(拖分隔条、改窗口大小)就重排行列并告诉伪终端
     let pending = 0;
@@ -166,6 +174,7 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
       dataSub.dispose();
       titleSub.dispose();
       void ptyKill(id);
+      unregisterTerminal(id);
       t.dispose();
     };
   }, [id, shell, cwd]);

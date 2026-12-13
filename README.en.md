@@ -204,6 +204,22 @@ Open `http://your-server:8080`, sign in, and click "Add project folder" to pick 
 > Signing in means running arbitrary commands on the server, just like SSH. If you expose it to the internet, put HTTPS in front
 > (a Caddy or Nginx reverse proxy) and use a long password; keeping it on your home or office network is simpler.
 
+## 🤖 Let AI drive Kelpad (MCP)
+
+Kelpad has a built-in MCP server. Once connected, Claude Code and other AI tools can open projects, open terminals in them and run commands,
+read the screen of any terminal, type into **terminals they opened themselves**, and pop a file open in the code popup for you.
+
+The handiest use: **hand a task to an independent Claude Code in another project**. Tell cc in project A to "go fix X in project B";
+it opens a terminal for B in Kelpad, starts `claude`, sends the task and checks the screen now and then until it's done.
+The cc in B only reads B's own `CLAUDE.md` / `AGENTS.md` and none of A's context, which saves tokens compared with a sub-agent,
+and you can switch to B's terminal tab at any time to watch or step in.
+
+Setup: Settings → AI access (MCP) → "Copy setup command", paste it into a terminal once (`claude mcp add --transport http ...`, token included) and it keeps working.
+
+- The desktop version listens on `127.0.0.1:7717` only (change it with `mcpPort` in `settings.json`); the web version serves it at `/mcp` on its own address. Both require the token.
+- Reading a terminal returns what it shows on screen, so full-screen programs like cc and vim read exactly as you see them.
+- The AI can only type into and close terminals it opened; terminals you opened are read-only to it.
+
 ## ⌨️ Keyboard shortcuts
 
 | Shortcut | Action |

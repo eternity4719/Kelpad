@@ -33,16 +33,18 @@ export function useTerminals(shells: ShellInfo[]) {
     [shells],
   );
 
-  /** cwd 不给就开在项目根目录 */
+  /** cwd 不给就开在项目根目录;label 是标签上的名字(不给用终端类型名)。返回新标签的 id */
   const open = useCallback(
-    (pid: string, shellId?: string, cwd?: string) => {
+    (pid: string, shellId?: string, cwd?: string, label?: string): number | null => {
       const tab = makeTab(shellId, cwd);
-      if (!tab) return;
+      if (!tab) return null;
+      if (label) tab.label = label;
       patch(pid, (t) => {
         // 分屏时焦点在右边,新终端换到右边
         if (t.split !== null && t.focused === t.split) return { ...t, tabs: [...t.tabs, tab], split: tab.id, focused: tab.id };
         return { ...t, tabs: [...t.tabs, tab], active: tab.id, focused: tab.id };
       });
+      return tab.id;
     },
     [makeTab, patch],
   );

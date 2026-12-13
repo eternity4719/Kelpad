@@ -48,6 +48,14 @@ cargo workspace 三个 crate:`core`(内核,不碰 Tauri,Windows 和 Linux 都能
 (例外:`App.tsx` 拖放和选文件夹、`appearance.ts` 缩放,都先判 `IS_TAURI`)。只有桌面才有的(资源管理器、右键菜单、记事本)走 `desktop()`,
 界面上按 `IS_TAURI` 藏掉入口。路径分隔符用 `ipc.SEP`(网页版跟服务器走),找最后一个分隔符用 `api.lastSep`,别写死 `\\`。
 
+MCP(`core/src/mcp.rs` + `app/src/hooks/useMcp.ts` + `app/src/lib/termRegistry.ts`):给 Claude Code 这些 AI 操作 Kelpad。
+后端只做 JSON-RPC(Streamable HTTP 里「POST 一条、直接回 JSON」那部分,不推流)和口令核对(`mcp-token` 存配置目录,重启不变),
+工具调用转成 `mcp-request` 事件给界面,界面做完调 `mcp_reply`;**加工具要两边一起改**(`mcp.rs` 的 `tools()` 写说明,`useMcp.ts` 的 `run` 写做法)。
+桌面版单独听 127.0.0.1:7717(核对 Host 防 DNS 重绑定,`settings.json` 的 `mcpPort` 改端口);网页版挂在 axum 的 `/mcp`,只有前台那个网页响应。
+读终端读 xterm 画好的屏幕(`readScreen`),不是原始输出;往终端输入、关终端只许对 AI 自己开的(`mcpOwned`)。
+藏着开的终端量不出尺寸,先给 120×40,切过去再按实际大小量(不然只有十来列宽,cc 全挤成一条)。
+本机测法:`%APPDATA%\com.kelpad.app\mcp-token` 拿口令,curl POST `http://127.0.0.1:7717/mcp`;**请求体里的路径写正斜杠**(bash 会把 `\\` 吃成一个,JSON 就坏了)。
+
 内核 `core/src/`:
 - `commands.rs`:命令总表 `Core::call`,会阻塞(跑 git、等语言服务),调用方放阻塞线程。
 - `preview.rs`:HTML 预览。项目文件夹当网站根,网址 `/<口令>/<路径>`(口令随机、只在内存),目录不带斜杠先 301、目录找 index.html、

@@ -75,6 +75,9 @@ fn setup_core(app: &AppHandle) -> Result<Core, Box<dyn std::error::Error>> {
     let port = preview::serve(previews.clone(), None)?;
     let mut core = Core::new(emit, config_dir, format!("http://127.0.0.1:{port}/"));
     core.previews = previews;
+    // MCP:给 Claude Code 这些 AI 用,只听本机
+    let mcp_port = settings::load(&core.config_dir).mcp_port.unwrap_or(settings::DEFAULT_MCP_PORT);
+    core.mcp.serve_local(mcp_port);
     Ok(core)
 }
 

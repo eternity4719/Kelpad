@@ -4,17 +4,19 @@
 //! 会跑 git、读文件、等语言服务回复,调用方放到阻塞线程上跑。
 
 use crate::lsp::Lsps;
+use crate::mcp::Mcp;
 use crate::preview::{self, Previews};
 use crate::{Emit, files, git, i18n, settings, store};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::path::PathBuf;
 
 #[derive(Clone)]
 pub struct Core {
     pub lsps: Lsps,
     pub previews: Previews,
+    pub mcp: Mcp,
     /// 设置、界面状态存在哪
     pub config_dir: PathBuf,
     /// HTML 预览网址的前缀,后面接 `<口令>/<路径>`(桌面版是本机小服务的地址,网页版是 `/preview/`)
@@ -23,7 +25,13 @@ pub struct Core {
 
 impl Core {
     pub fn new(emit: Emit, config_dir: PathBuf, preview_base: String) -> Self {
-        Self { lsps: Lsps::new(emit, config_dir.clone()), previews: Previews::default(), config_dir, preview_base }
+        Self {
+            lsps: Lsps::new(emit.clone(), config_dir.clone()),
+            previews: Previews::default(),
+            mcp: Mcp::new(emit, &config_dir),
+            config_dir,
+            preview_base,
+        }
     }
 
     pub fn call(&self, cmd: &str, args: Value) -> Result<Value, String> {
@@ -69,6 +77,14 @@ impl Core {
             "set_language" => ok(i18n::set_language(&a.s("lang")?)),
             "load_state" => ok(store::load_state(dir)?),
             "save_state" => ok(store::save_state(dir, &a.s("json")?)?),
+
+            // MCP:界面做完 AI 要的事回结果;设置里显示接入信息
+            "mcp_reply" => ok(self.mcp.reply(a.get("id")?, a.get("ok")?, a.get("result")?)),
+            "mcp_info" => ok(json!({
+                "token": self.mcp.token(),
+                "port": self.mcp.listening().and_then(Result::ok),
+                "error": self.mcp.listening().and_then(Result::err),
+            })),
 
             // 项目里某个文件的预览网址(相对路径照网站规矩解析)
             "preview_url" => {

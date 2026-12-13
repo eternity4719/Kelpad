@@ -18,7 +18,11 @@ pub struct Settings {
     pub language_servers: HashMap<String, ServerOverride>,
     /// 字体、字号(设置弹窗里改,不用手写)
     pub appearance: Appearance,
+    /// 桌面版 MCP 服务听本机哪个端口,不填用 7717;改了重启 Kelpad 生效
+    pub mcp_port: Option<u16>,
 }
+
+pub const DEFAULT_MCP_PORT: u16 = 7717;
 
 /// 没填的用界面里的默认值;字体名只写首选的那一个,界面会在后面补上兜底字体
 #[derive(Serialize, Deserialize, Clone, Default)]

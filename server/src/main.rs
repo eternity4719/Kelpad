@@ -86,6 +86,7 @@ async fn main() {
         .route("/api/call/{cmd}", post(call))
         .route("/api/file", get(file))
         .route("/api/ws", get(websocket))
+        .route("/mcp", post(mcp).get(mcp_get))
         .fallback(asset)
         .with_state(app.clone());
 
@@ -184,6 +185,26 @@ async fn websocket(State(app): State<Arc<App>>, headers: HeaderMap, upgrade: Web
         return unauthorized();
     }
     upgrade.on_upgrade(move |socket| ws::serve(app, socket))
+}
+
+/// MCP(给 Claude Code 这些 AI 用):核对的是 MCP 口令(设置里能看到),不是登录 Cookie。
+/// 动作由开着的网页去做,一个网页都没开就会超时
+async fn mcp(State(app): State<Arc<App>>, headers: HeaderMap, body: axum::body::Bytes) -> Response {
+    let auth = headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()).map(str::to_owned);
+    let mcp = app.core.mcp.clone();
+    let Ok((status, reply)) = tokio::task::spawn_blocking(move || mcp.handle_http(auth.as_deref(), &body)).await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let status = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    match reply {
+        Some(json) => (status, [(header::CONTENT_TYPE, "application/json")], json).into_response(),
+        None => status.into_response(),
+    }
+}
+
+/// 不推流(GET 开 SSE 那条路不支持),按规范回 405
+async fn mcp_get() -> StatusCode {
+    StatusCode::METHOD_NOT_ALLOWED
 }
 
 /// 界面的静态文件;找不到的路径都给 index.html
