@@ -1335,16 +1335,18 @@ kbd {
   background-color: rgba(229, 181, 103, 0.07);
 }
 
-/* 整行底色很淡,只说明「这一行有改动」;真正改了的字用深得多的颜色(差三四倍才分得出来,
-   原来 0.1 对 0.16 太接近,一行里改两个字看着像整行都高亮) */
+/* 改动行不铺整行底色:开了自动换行,一行几千字(Markdown 表格)折成几十行,整段底色看着全是高亮,
+   其实只改了几个字。「这行有改动」靠左边的竖线,改了的字单独深色标出。
+   内联模式里删掉的那块旧代码留一层很淡的底色,不然分不出哪些是旧行 */
+.diff-host .cm-changedLine,
 .diff-host .cm-merge-a .cm-changedLine,
-.diff-host .cm-deletedChunk {
-  background-color: rgba(240, 113, 120, 0.07);
-}
-
 .diff-host .cm-merge-b .cm-changedLine,
 .diff-host .cm-insertedLine {
-  background-color: rgba(127, 208, 138, 0.06);
+  background-color: transparent;
+}
+
+.diff-host .cm-deletedChunk {
+  background-color: rgba(240, 113, 120, 0.05);
 }
 
 .diff-host .cm-mergeView .cm-merge-a .cm-changedText,
