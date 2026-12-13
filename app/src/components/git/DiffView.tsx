@@ -14,6 +14,8 @@ const textOf = (b: Blob) => (b.kind === "text" ? b.text : b.kind === "missing" ?
 
 const INLINE_KEY = "kelpad.diffInline";
 const COLLAPSE = { margin: 3, minSize: 6 };
+// 默认只往后扫 500 个字符,一段长改动会整段标成「改了」;放宽到 5000,同时限时 300 毫秒,大文件也不会卡住
+const DIFF_CONFIG = { scanLimit: 5000, timeout: 300 };
 
 export function DiffView({ versions, name }: { versions: Versions | null; name: string }) {
   const host = useRef<HTMLDivElement>(null);
@@ -44,7 +46,10 @@ export function DiffView({ versions, name }: { versions: Versions | null; name: 
         parent: host.current,
         state: EditorState.create({
           doc: now,
-          extensions: [...base, unifiedMergeView({ original: old, mergeControls: false, collapseUnchanged: COLLAPSE })],
+          extensions: [
+            ...base,
+            unifiedMergeView({ original: old, mergeControls: false, collapseUnchanged: COLLAPSE, diffConfig: DIFF_CONFIG }),
+          ],
         }),
       });
       nav.current = v;
@@ -55,6 +60,7 @@ export function DiffView({ versions, name }: { versions: Versions | null; name: 
         b: { doc: now, extensions: base },
         parent: host.current,
         collapseUnchanged: COLLAPSE,
+        diffConfig: DIFF_CONFIG,
         gutter: true,
       });
       nav.current = mv.b;

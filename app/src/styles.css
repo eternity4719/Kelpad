@@ -1335,25 +1335,28 @@ kbd {
   background-color: rgba(229, 181, 103, 0.07);
 }
 
+/* 整行底色很淡,只说明「这一行有改动」;真正改了的字用深得多的颜色(差三四倍才分得出来,
+   原来 0.1 对 0.16 太接近,一行里改两个字看着像整行都高亮) */
 .diff-host .cm-merge-a .cm-changedLine,
 .diff-host .cm-deletedChunk {
-  background-color: rgba(240, 113, 120, 0.1);
+  background-color: rgba(240, 113, 120, 0.07);
 }
 
 .diff-host .cm-merge-b .cm-changedLine,
 .diff-host .cm-insertedLine {
-  background-color: rgba(127, 208, 138, 0.1);
+  background-color: rgba(127, 208, 138, 0.06);
 }
 
-/* 改动的字:比整行底色深一档就够,整段新增时不至于一片亮绿 */
 .diff-host .cm-mergeView .cm-merge-a .cm-changedText,
 .diff-host .cm-editor .cm-deletedChunk .cm-deletedText {
-  background: rgba(240, 113, 120, 0.2);
+  background: rgba(240, 113, 120, 0.34);
+  border-radius: 2px;
 }
 
 .diff-host .cm-mergeView .cm-merge-b .cm-changedText,
 .diff-host .cm-editor .cm-insertedLine .cm-changedText {
-  background: rgba(127, 208, 138, 0.16);
+  background: rgba(127, 208, 138, 0.3);
+  border-radius: 2px;
 }
 
 .diff-host .cm-collapsedLines {
