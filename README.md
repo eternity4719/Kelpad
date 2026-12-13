@@ -95,7 +95,7 @@ Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主�
 - 选中即可 <kbd>Ctrl</kbd>+<kbd>C</kbd> 复制,右键粘贴,和 Windows Terminal 一个习惯
 - <kbd>Shift</kbd>+<kbd>Enter</kbd> 在 Claude Code 里是换行,不会直接发出去
 
-**🪶 轻**
+**🍃 轻**
 - 一个 exe,免安装;用系统自带的 WebView2,不打包浏览器内核
 - 记住窗口大小、位置和是否最大化
 - 11 套配色主题(深色、浅色都有),和 Zed 一样上下键挑、实时预览

@@ -95,7 +95,7 @@ and everything you only glance at (code, diffs, commit details, search results) 
 - Select and <kbd>Ctrl</kbd>+<kbd>C</kbd> to copy, right-click to paste, the same habits as Windows Terminal
 - <kbd>Shift</kbd>+<kbd>Enter</kbd> inserts a newline in Claude Code instead of sending
 
-**🪶 Lightweight**
+**🍃 Lightweight**
 - A single exe, no installer; uses the system WebView2 instead of bundling a browser
 - Remembers the window size, position and maximized state
 - 11 color themes, dark and light, picked with live preview just like in Zed
