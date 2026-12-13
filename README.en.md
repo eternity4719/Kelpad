@@ -1,0 +1,250 @@
+<div align="center">
+
+[简体中文](README.md) · **English**
+
+<img src="assets/branding/kelpad.svg" alt="Kelpad" width="128" height="128">
+
+# Kelpad
+
+**A lightweight code workbench that keeps all your projects in one window.**
+
+Tabbed terminals · file tree · code viewer · Git panel · language-server diagnostics. Switch projects and everything switches with them, while every terminal keeps running in the background.<br>
+Made for people who mostly write code in a terminal (with Claude Code, Codex and the like) and only now and then need to look at a file or check what changed:<br>
+more than the bare Windows terminal, much less than a full IDE.
+
+[![Release](https://img.shields.io/github/v/release/eternity4719/Kelpad?style=for-the-badge&color=10b981&label=release)](https://github.com/eternity4719/Kelpad/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/eternity4719/Kelpad/total?style=for-the-badge&color=14b8a6&label=downloads)](https://github.com/eternity4719/Kelpad/releases)
+[![Stars](https://img.shields.io/github/stars/eternity4719/Kelpad?style=for-the-badge&color=22d3ee&label=stars)](https://github.com/eternity4719/Kelpad/stargazers)
+<br>
+![Windows](https://img.shields.io/badge/Windows_10%20%2F%2011-0078D4?style=flat-square&logo=windows&logoColor=white)
+![Tauri](https://img.shields.io/badge/Tauri_2-24C8DB?style=flat-square&logo=tauri&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)
+![React](https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![License](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)
+
+[**Download**](https://github.com/eternity4719/Kelpad/releases/latest) · [**Features**](#-features) · [**Shortcuts**](#%EF%B8%8F-keyboard-shortcuts) · [**Settings**](#%EF%B8%8F-settings) · [**Build from source**](#-build-from-source) · [**Feedback**](https://github.com/eternity4719/Kelpad/issues)
+
+</div>
+
+<br>
+
+<p align="center">
+  <img src="docs/screenshot.png" alt="Kelpad: projects and file tree on the left, split terminals in the middle, Git panel on the right" width="96%">
+  <br><sub>Switch projects and browse files on the left (changed files are colored); a real terminal fills the middle (split here); the Git panel on the right shows changes, commits and the branch graph.</sub>
+</p>
+
+## 🤔 Why
+
+| | The problem |
+|---|---|
+| The Windows terminal | Only a terminal: to glance at code or see what changed you open another app, and several projects means a pile of windows |
+| VS Code / IntelliJ | They do far more than you need and feel heavy; when you code in a terminal most of it goes unused |
+| Most editors | One project per window, so switching projects means switching windows; looking at a diff means dragging panels around and back |
+
+Kelpad puts the terminal, files, code and Git in **one window**, and **the main layout never moves**: the terminal sits in the middle,
+and everything you only glance at (code, diffs, commit details, search results) opens in a popup. Press <kbd>Esc</kbd> and your terminal is exactly as you left it.
+
+## ✨ Features
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+
+**📁 Projects and files**
+- A list of projects on the left; one click switches the file tree, open files and terminals
+- Terminals of other projects keep running; switch back and the output is still there
+- The file tree refreshes every few seconds, so files created from the terminal show up on their own
+- Changed files are colored by Git status, files with errors turn red
+- <kbd>Ctrl</kbd>+<kbd>P</kbd> fuzzy file finder, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> project-wide search (respects `.gitignore`, supports regex)
+
+**📄 Viewing code**
+- Click a file in the tree (or use <kbd>Ctrl</kbd>+<kbd>P</kbd>, a search result or a problem) to open the code popup; tabs at the top hold several files.
+  <kbd>Esc</kbd> hides it, and next time the same files and scroll positions are still there
+- Markdown files (READMEs and such) open as a rendered preview, with headings, tables, images and code blocks like on GitHub; one click switches to the source
+- Highlighting for 30+ languages: Kotlin, Java, Rust, TypeScript, Python, Go, YAML, TOML, PowerShell…
+- Line numbers, folding, <kbd>Ctrl</kbd>+<kbd>F</kbd> search
+- Files changed outside (by an AI tool or a branch switch) reload automatically without losing the scroll position
+- Reads UTF-8, UTF-16 and GBK
+
+**🔍 Language-server diagnostics**
+- Opening a file starts the matching language server; errors get squiggles, hover to see why
+- Works with kotlin-lsp, typescript-language-server, rust-analyzer, jdtls, pyright and gopls, whichever are installed
+- The status bar counts errors and warnings; click for the full list and jump to any of them
+- When Kelpad exits (even on a crash or a forced kill) the language servers exit with it
+
+</td>
+    <td width="50%" valign="top">
+
+**🌿 Git**
+- Git panel on the right: changes, stage / unstage / discard, write a message and <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to commit
+- Nothing staged? One click commits all changes
+- Click a changed file for a diff popup: side by side or inline, unchanged stretches folded, stage or discard right there
+- Commit history with a branch graph; click a commit to see which files it changed and how
+- Pull (fast-forward only), push (never forced), switch and create branches
+- See remote URLs, copy them or open the repository page in a browser; credentials in URLs are hidden
+- Everything runs your local `git`, so hooks, credentials and config behave exactly as on the command line
+
+**⌨️ Terminal**
+- A real terminal: Windows ConPTY + xterm.js, true color, mouse and full-screen programs all work
+- Tabs and side-by-side split; PowerShell / PowerShell 7 / Command Prompt / Git Bash
+- Select and <kbd>Ctrl</kbd>+<kbd>C</kbd> to copy, right-click to paste, the same habits as Windows Terminal
+- <kbd>Shift</kbd>+<kbd>Enter</kbd> inserts a newline in Claude Code instead of sending
+
+**🪶 Lightweight**
+- A single exe, no installer; uses the system WebView2 instead of bundling a browser
+- Separate font and size settings for the interface, code and terminal
+- Interface in English or Simplified Chinese, following the system language by default
+
+</td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/code.png" alt="The code popup"></td>
+    <td width="50%"><img src="docs/diff.png" alt="The diff popup"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Code popup: several files in tabs, <kbd>Esc</kbd> hides it and the terminal is right behind</sub></td>
+    <td align="center"><sub>Diff popup: side by side, unchanged parts folded, stage or discard from the top right</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/lsp.png" alt="Language-server errors in the code" width="70%"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><sub>Language-server errors: squiggles and gutter markers, hover for details</sub></td>
+  </tr>
+</table>
+
+<sub>Screenshots show the Chinese interface; switch to English in Settings.</sub>
+
+## 🧩 How it's built
+
+```mermaid
+flowchart LR
+    subgraph UI["Interface (React + TypeScript)"]
+        P["Projects / file tree<br/>quick open, search"]
+        E["CodeMirror 6<br/>highlighting, diagnostics, diffs"]
+        X["xterm.js<br/>terminal rendering"]
+        G["Git panel"]
+    end
+    subgraph Core["Backend (Rust + Tauri 2)"]
+        F["Files<br/>encodings, .gitignore-aware walking"]
+        T["Pseudo-terminal<br/>portable-pty → ConPTY"]
+        L["LSP client"]
+        GI["git commands"]
+    end
+    P <--> F
+    E <--> F
+    E <-->|"open / change ⇄ diagnostics"| L
+    X <-->|"keys ⇄ output"| T
+    G <--> GI
+    T --> SH[["PowerShell / cmd / Git Bash<br/>Claude Code, gradle…"]]
+    L --> LS[["kotlin-lsp / tsserver /<br/>rust-analyzer…"]]
+    GI --> GIT[["git.exe"]]
+```
+
+- The terminal is a real pseudo-terminal: programs think they run in Windows Terminal, so colors, cursors and the Claude Code interface look exactly right.
+- Kelpad never edits your code: the viewer is read-only and editing is left to the tools in your terminal; the Git panel only does Git's own operations such as staging and committing.
+
+## 🚀 Getting started
+
+1. Download `Kelpad-<version>-windows-x64.exe` from [Releases](https://github.com/eternity4719/Kelpad/releases/latest).
+2. Put it in any folder and double-click it. No installation needed.
+3. Click "Add project folder" and pick a project. The terminal below already opens in that folder.
+4. For diagnostics in the code, install the language server for your language and put it on `PATH` (for TypeScript: `npm i -g typescript-language-server typescript`).
+
+> [!NOTE]
+> Kelpad needs Windows 10 or 11 and Microsoft's WebView2 runtime. Windows 11 ships with it, and Windows 10 usually has it if a recent Edge is installed.
+> If Kelpad doesn't start, install the "Evergreen" runtime from the [WebView2 download page](https://developer.microsoft.com/microsoft-edge/webview2/).
+
+## ⌨️ Keyboard shortcuts
+
+| Shortcut | Action |
+|---|---|
+| <kbd>Ctrl</kbd> + <kbd>P</kbd> | Open a file by name |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> | Search the whole project |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>G</kbd> | Show / hide the Git panel |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> | New terminal |
+| <kbd>Ctrl</kbd> + <kbd>,</kbd> | Settings (language, fonts, sizes) |
+| <kbd>Ctrl</kbd> + <kbd>W</kbd> | In the code popup: close the current file (otherwise left to the terminal) |
+| <kbd>Ctrl</kbd> + <kbd>F</kbd> | Find in the code |
+| <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | In the commit message box: commit |
+| <kbd>Esc</kbd> | Close the popup |
+| <kbd>Ctrl</kbd> + <kbd>C</kbd> | In the terminal: copy if text is selected, otherwise interrupt as usual |
+| <kbd>Ctrl</kbd> + <kbd>V</kbd> / right-click | Paste (right-click copies when text is selected) |
+| <kbd>Shift</kbd> + <kbd>Enter</kbd> | Send a newline: a line break in Claude Code, same as Enter in a shell |
+| Middle-click a tab | Close that tab |
+
+## ⚙️ Settings
+
+The gear at the right end of the status bar (or <kbd>Ctrl</kbd>+<kbd>,</kbd>) opens Settings: **interface language (English / Simplified Chinese / follow system)**
+and **fonts and sizes for the interface, code and terminal**. The font box suggests installed fonts; changes apply immediately and are saved automatically.
+The interface size scales the whole interface, so nothing gets cramped.
+
+Things you rarely change go in `settings.json` (Settings has a button that opens it in Notepad) and take effect on save:
+
+```jsonc
+{
+  // For repositories whose remote URL contains "match", pass these args to git on push / pull / fetch
+  // (for example a different credential helper, or no proxy)
+  "gitRemoteArgs": [
+    { "match": "git.example.com", "args": ["-c", "http.proxy="] }
+  ],
+  // Master switch for language servers
+  "lspEnabled": true,
+  // Per language server id (kotlin / typescript / rust / java / python / go): a different command, or disable it
+  "languageServers": {
+    "java": { "disabled": true },
+    "kotlin": { "command": "D:/tools/kotlin-lsp/bin/intellij-server.exe", "args": ["--stdio"] }
+  }
+}
+```
+
+## 🛠 Build from source
+
+You need [Rust](https://rustup.rs/) (stable) and Node.js 22 or later.
+
+```powershell
+git clone https://github.com/eternity4719/Kelpad.git
+cd Kelpad\app
+npm install
+npx tauri dev                 # development mode with live reload of the interface
+npx tauri build --no-bundle   # release build: app\src-tauri\target\release\Kelpad.exe
+```
+
+<details>
+<summary><b>Project layout</b></summary>
+
+```
+app/
+├─ src/                    interface
+│  ├─ App.tsx              layout, project switching, popups, shortcuts
+│  ├─ components/          project list, file tree, code viewer, terminal, status bar, popups…
+│  │  └─ git/              Git panel, diffs, commit details, branches, remotes
+│  ├─ hooks/               Git status, language servers, terminal tabs, toasts
+│  └─ lib/                 backend API, language table, editor theme, branch graph, translations
+└─ src-tauri/src/          backend
+   ├─ pty.rs               pseudo-terminal
+   ├─ git.rs               Git operations
+   ├─ lsp.rs               language-server client
+   ├─ files.rs             directory listing, file reading, file list, project search
+   ├─ proc.rs              child processes (no console flashes, job-object cleanup)
+   ├─ settings.rs          settings.json, installed fonts
+   ├─ i18n.rs              language of backend messages
+   └─ store.rs             saved interface state
+```
+
+Interface text is written in Chinese and wrapped in `t("…")`; the English table lives in `app/src/lib/i18n.ts`.
+Run `npm run i18n:check` in `app/` to find untranslated strings.
+
+</details>
+
+## 📦 Releases
+
+Bump the version in `app/src-tauri/tauri.conf.json` and push to `main`: GitHub Actions builds the Windows exe, tags the commit and publishes a release
+with notes from `.github/release-notes/v<version>.md`. Every download is built by Actions from that version's source and comes with `SHA256SUMS.txt`.
+
+## 📄 License
+
+[GPL-3.0](LICENSE)

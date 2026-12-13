@@ -1,5 +1,7 @@
 <div align="center">
 
+**简体中文** · [English](README.en.md)
+
 <img src="assets/branding/kelpad.svg" alt="Kelpad" width="128" height="128">
 
 # Kelpad
@@ -58,6 +60,7 @@ Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主�
 **📄 看代码**
 - 点目录树里的文件(或 <kbd>Ctrl</kbd>+<kbd>P</kbd>、搜索结果、问题列表)弹出代码窗,顶上标签可以同时开几个文件;
   <kbd>Esc</kbd> 收起,再打开上次那几个文件和滚动位置都还在
+- Markdown 文件(README 之类)默认显示排版好的预览:标题、表格、图片、代码块像 GitHub 上那样,一键切回源码
 - 30 多种语言高亮:Kotlin、Java、Rust、TypeScript、Python、Go、YAML、TOML、PowerShell……
 - 行号、折叠、<kbd>Ctrl</kbd>+<kbd>F</kbd> 搜索
 - 文件被外面改了(AI 写代码、切分支)自动重读,滚动位置不丢
@@ -78,6 +81,7 @@ Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主�
 - 点改动的文件弹出对比:左右并排或上下内联,没变的大段自动折起来,能直接暂存或撤销
 - 提交历史带分支线,点一条弹出那次提交:改了哪些文件、每个文件改了什么
 - 拉取(只快进)、推送(从不强推)、切分支、新建分支
+- 看远端地址:复制,或者直接在浏览器打开仓库网页;地址里的账号密码、令牌自动隐藏
 - 全部调本机 `git` 命令,钩子、凭据、配置和命令行完全一致
 
 **⌨️ 终端**
@@ -214,16 +218,17 @@ app/
 ├─ src/                    界面
 │  ├─ App.tsx              整体布局、项目切换、弹窗、快捷键
 │  ├─ components/          项目列表、目录树、代码查看、终端、状态栏、弹窗……
-│  │  └─ git/              Git 面板、diff、提交详情、分支
+│  │  └─ git/              Git 面板、diff、提交详情、分支、远端
 │  ├─ hooks/               Git 状态、语言服务、终端标签、提示
-│  └─ lib/                 后端接口、语言高亮表、编辑器配色、分支线算法
+│  └─ lib/                 后端接口、语言高亮表、编辑器配色、分支线算法、多语言
 └─ src-tauri/src/          后端
    ├─ pty.rs               伪终端
    ├─ git.rs               Git 操作
    ├─ lsp.rs               语言服务客户端
    ├─ files.rs             列目录、读文件、文件列表、全项目搜索
    ├─ proc.rs              起子进程(不弹黑框、作业对象收尾)
-   ├─ settings.rs          settings.json
+   ├─ settings.rs          settings.json、本机字体列表
+   ├─ i18n.rs              后端提示文字的语言
    └─ store.rs             界面状态存档
 ```
 

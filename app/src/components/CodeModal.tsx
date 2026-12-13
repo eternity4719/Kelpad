@@ -1,9 +1,12 @@
 // 看代码的弹窗:点目录树里的文件、Ctrl+P、搜索结果、问题列表都开它。顶上一排标签可以同时开几个文件;
-// Esc 关掉只是藏起来,编辑器留着(文件一直挂在语言服务上,报错计数不清零;再打开时滚动位置还在)
-import { X } from "lucide-react";
+// Esc 关掉只是藏起来,编辑器留着(文件一直挂在语言服务上,报错计数不清零;再打开时滚动位置还在)。
+// Markdown 文件默认显示渲染后的预览,右上角切源码
+import { useEffect, useState } from "react";
+import { Code2, Eye, X } from "lucide-react";
 import { baseName, relativePath } from "../lib/api";
 import { pathKey, type LspDiagnostic } from "../lib/lsp";
 import { CodeView, type FileInfo, type Jump } from "./CodeView";
+import { isMarkdown } from "./MarkdownView";
 import { Modal } from "./Modal";
 import { t } from "../lib/i18n";
 
@@ -17,6 +20,7 @@ type Props = {
   lspEpoch: number;
   onActivate: (path: string) => void;
   onCloseFile: (path: string) => void;
+  onOpenFile: (path: string) => void;
   onHide: () => void;
   onInfo: (info: FileInfo | null) => void;
 };
@@ -26,7 +30,31 @@ function errorCount(diags: LspDiagnostic[] | undefined) {
 }
 
 export function CodeModal(p: Props) {
+  /** 切到源码看的 Markdown 文件(没在这里的 Markdown 文件显示预览) */
+  const [source, setSource] = useState<Set<string>>(new Set());
+
+  // 搜索结果、问题列表要跳到某一行:预览里没有行,先切回源码
+  useEffect(() => {
+    const path = p.jump?.path;
+    if (!path || !isMarkdown(path)) return;
+    setSource((s) => new Set(s).add(path));
+  }, [p.jump?.jump.nonce]);
+
   if (p.openFiles.length === 0) return null;
+
+  const active = p.activeFile;
+  const activeIsMd = !!active && isMarkdown(active);
+  const previewing = (path: string) => isMarkdown(path) && !source.has(path);
+
+  const toggle = () => {
+    if (!active) return;
+    setSource((s) => {
+      const next = new Set(s);
+      if (next.has(active)) next.delete(active);
+      else next.add(active);
+      return next;
+    });
+  };
 
   const tabs = (
     <div className="tabs modal-tabs">
@@ -35,7 +63,7 @@ export function CodeModal(p: Props) {
         return (
           <div
             key={path}
-            className={`tab${path === p.activeFile ? " active" : ""}${errors ? " has-errors" : ""}`}
+            className={`tab${path === active ? " active" : ""}${errors ? " has-errors" : ""}`}
             title={relativePath(p.root, path)}
             onClick={() => p.onActivate(path)}
             onAuxClick={(e) => e.button === 1 && p.onCloseFile(path)}
@@ -58,7 +86,24 @@ export function CodeModal(p: Props) {
     </div>
   );
 
-  const actions = p.activeFile && <span className="dim small code-path">{relativePath(p.root, p.activeFile)}</span>;
+  const actions = active && (
+    <>
+      {activeIsMd && (
+        <button className="ghost-btn small" onClick={toggle}>
+          {previewing(active) ? (
+            <>
+              <Code2 size={14} /> {t("源码")}
+            </>
+          ) : (
+            <>
+              <Eye size={14} /> {t("预览")}
+            </>
+          )}
+        </button>
+      )}
+      <span className="dim small code-path">{relativePath(p.root, active)}</span>
+    </>
+  );
 
   return (
     <Modal title={tabs} actions={actions} onClose={p.onHide} hidden={!p.open}>
@@ -69,10 +114,12 @@ export function CodeModal(p: Props) {
             root={p.root}
             path={path}
             name={baseName(path)}
-            visible={p.open && path === p.activeFile}
+            visible={p.open && path === active}
             diagnostics={p.diagnostics.get(pathKey(path))}
             jump={p.jump?.path === path ? p.jump.jump : undefined}
             lspEpoch={p.lspEpoch}
+            preview={previewing(path)}
+            onOpenFile={p.onOpenFile}
             onInfo={p.onInfo}
           />
         ))}

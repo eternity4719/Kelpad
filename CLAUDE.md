@@ -51,6 +51,11 @@ npx tauri build --no-bundle    # 发布版 exe,在 src-tauri/target/release/Kelp
 - `App.tsx`:布局(左栏 / 终端 / Git 面板)、弹窗(`ModalState` 一个联合类型,同时只开一个)、快捷键;所有项目的终端组件一直挂着,只按当前项目和标签显示。
 - `hooks/`:`useGitStatus`(每 3 秒查 status、算目录树标记)、`useLsp`(报错和服务状态)、`useTerminals`(标签、分屏)、`useToasts`。
 - `components/git/`:Git 面板、`DiffView`(并排 / 内联,一边缺失自动内联)、`DiffModal`、`CommitModal`、`BranchModal`、`HistoryList`。
+- `components/MarkdownView.tsx`:Markdown 预览。marked 转 HTML 后**必须过 DOMPurify**(README 里的脚本、事件属性不能在 Kelpad 里跑);
+  相对路径的图片用 `convertFileSrc` 走 Tauri 的 asset 协议(`tauri.conf.json` 开了 `assetProtocol`,CSP 的 img-src 放了 asset 和 https 给徽章)。
+  链接:`#` 页内跳、http 用浏览器开、相对路径在代码窗里开。代码窗里 Markdown 默认预览,跳到某一行(搜索、问题)时自动切回源码。
+- `components/git/RemoteModal.tsx` + 后端 `git_remotes`:地址里的账号密码、令牌在**后端**就换成 `***`,别把原地址传到界面;
+  `open_url` 只认 http/https。
 - `lib/appearance.ts`:字体字号。界面字号用 WebView 整页缩放(`setZoom`,按钮间距一起放大);
   代码字号写 CSS 变量 `--code-size`、终端字号给 xterm,两者都除以缩放倍数,设多大看到就是多大。改了发 `kelpad-appearance` 事件,代码区和终端重新量尺寸。
 - `lib/graph.ts`:提交历史分支线的车道算法。`lib/phrases.ts`:CodeMirror 自带文字的中文。

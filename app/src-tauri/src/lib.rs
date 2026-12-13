@@ -30,6 +30,8 @@ pub fn run() {
             git::git_commit_detail,
             git::git_branches,
             git::git_checkout,
+            git::git_remotes,
+            git::open_url,
             lsp::lsp_open,
             lsp::lsp_change,
             lsp::lsp_close,

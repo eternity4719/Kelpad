@@ -1,5 +1,5 @@
 // 切分支 / 新建分支的弹窗:输入框过滤,回车切到第一个;没有同名的就能新建
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, GitBranch, GitBranchPlus, Globe } from "lucide-react";
 import { gitBranches, gitCheckout, type Branch } from "../../lib/git";
 import { Modal } from "../Modal";
@@ -17,11 +17,15 @@ export function BranchModal({ root, onClose, onDone, onError }: Props) {
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // 回调每次渲染都是新的,放 ref 里,不然 App 每次重渲染(每 3 秒查 git 状态)都会重读一遍分支
+  const report = useRef(onError);
+  report.current = onError;
+
   useEffect(() => {
     gitBranches(root)
       .then(setBranches)
-      .catch((e) => onError(t("读不到分支"), String(e)));
-  }, [root, onError]);
+      .catch((e) => report.current(t("读不到分支"), String(e)));
+  }, [root]);
 
   const shown = useMemo(() => {
     const f = filter.trim().toLowerCase();

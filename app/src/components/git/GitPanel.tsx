@@ -7,6 +7,7 @@ import {
   ChevronDown,
   FileText,
   GitBranch,
+  Globe,
   Loader2,
   Minus,
   Plus,
@@ -25,6 +26,7 @@ type Props = {
   onOpenChange: (c: Change) => void;
   onOpenCommit: (hash: string) => void;
   onBranches: () => void;
+  onRemotes: () => void;
   onStage: (changes: Change[]) => void;
   onUnstage: (changes: Change[]) => void;
   onDiscard: (changes: Change[]) => void;
@@ -146,6 +148,9 @@ export function GitPanel(props: Props) {
           <GitBranch size={14} />
           <span className="ellipsis">{status.branch ?? t("(游离 HEAD)")}</span>
           <ChevronDown size={13} className="dim" />
+        </button>
+        <button className="icon-btn" title={t("远端仓库")} onClick={props.onRemotes}>
+          <Globe size={14} />
         </button>
         <span className="spacer" />
         <button className="icon-btn" title={t("拉取(只快进)") + (status.behind ? t(",落后 {n}", { n: status.behind }) : "")} disabled={!!busy} onClick={() => remote("pull")}>

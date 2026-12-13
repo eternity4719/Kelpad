@@ -71,6 +71,13 @@ const EN: Record<string, string> = {
 
   // 代码窗
   "关闭这个文件 (Ctrl+W)": "Close this file (Ctrl+W)",
+  "源码": "Source",
+  "预览": "Preview",
+  "说明": "Note",
+  "提示": "Tip",
+  "重要": "Important",
+  "警告": "Warning",
+  "小心": "Caution",
   "二进制文件({size}),不预览": "Binary file ({size}), not shown",
   "文件太大({size}),不打开": "File too large ({size}), not opened",
 
@@ -217,4 +224,14 @@ const EN: Record<string, string> = {
   "切换分支失败": "Failed to switch branch",
   "输入分支名过滤;回车切过去,没有就新建": "Type to filter; Enter switches, or creates the branch if missing",
   "新建分支": "Create branch",
+
+  // Git:远端
+  "远端仓库": "Remotes",
+  "复制地址": "Copy URL",
+  "在浏览器打开": "Open in browser",
+  "拉取地址": "Fetch URL",
+  "推送地址": "Push URL",
+  "这个仓库还没有配置远端": "This repository has no remotes",
+  "当前分支跟踪 {upstream}": "The current branch tracks {upstream}",
+  "当前分支没有跟踪远端分支,第一次推送会推到 origin 并建立跟踪": "The current branch has no upstream; the first push goes to origin and sets it up",
 };

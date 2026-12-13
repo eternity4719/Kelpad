@@ -20,6 +20,7 @@ import { CodeModal } from "./components/CodeModal";
 import { FileTree } from "./components/FileTree";
 import { BranchModal } from "./components/git/BranchModal";
 import { CommitModal } from "./components/git/CommitModal";
+import { RemoteModal } from "./components/git/RemoteModal";
 import { DiffModal } from "./components/git/DiffModal";
 import { GitPanel } from "./components/git/GitPanel";
 import { LspModal, ProblemsModal } from "./components/LspModals";
@@ -39,6 +40,7 @@ type ModalState =
   | { kind: "diff"; change: Change }
   | { kind: "commit"; hash: string }
   | { kind: "branches" }
+  | { kind: "remotes" }
   | { kind: "quickOpen" }
   | { kind: "search" }
   | { kind: "problems" }
@@ -403,6 +405,7 @@ export function App() {
                 onOpenChange={(change) => setModal({ kind: "diff", change })}
                 onOpenCommit={(hash) => setModal({ kind: "commit", hash })}
                 onBranches={() => setModal({ kind: "branches" })}
+                onRemotes={() => setModal({ kind: "remotes" })}
                 onStage={stage}
                 onUnstage={unstage}
                 onDiscard={discard}
@@ -443,6 +446,7 @@ export function App() {
           lspEpoch={lsp.epoch}
           onActivate={(path) => updateView((v) => ({ ...v, activeFile: path }))}
           onCloseFile={closeFile}
+          onOpenFile={openFile}
           onHide={closeModal}
           onInfo={setFileInfo}
         />
@@ -472,6 +476,9 @@ export function App() {
           }}
           onError={toastError}
         />
+      )}
+      {project && modal?.kind === "remotes" && (
+        <RemoteModal root={project.path} upstream={git.status?.upstream ?? null} onError={toastError} onClose={closeModal} />
       )}
       {project && modal?.kind === "quickOpen" && <QuickOpen root={project.path} onOpen={openRel} onClose={closeModal} />}
       {project && modal?.kind === "search" && (

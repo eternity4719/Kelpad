@@ -55,6 +55,22 @@ export const gitBranches = (root: string) => invoke<Branch[]>("git_branches", { 
 export const gitCheckout = (root: string, name: string, create: boolean) =>
   invoke<void>("git_checkout", { root, name, create });
 
+export type Remote = { name: string; fetch: string; push: string };
+export const gitRemotes = (root: string) => invoke<Remote[]>("git_remotes", { root });
+export const openUrl = (url: string) => invoke<void>("open_url", { url });
+
+/**
+ * 远端地址 → 网页地址,认不出返回 null:
+ * `git@github.com:a/b.git`、`ssh://git@host:22/a/b.git`、`https://***@host/a/b.git` 都变成 `https://host/a/b`
+ */
+export function webUrlOf(remote: string): string | null {
+  const scp = remote.match(/^[\w.-]+@([^:/]+):(.+?)(?:\.git)?\/?$/);
+  if (scp) return `https://${scp[1]}/${scp[2]}`;
+  const url = remote.match(/^(?:ssh|git|https?):\/\/(?:[^@/]+@)?([^/:]+)(?::\d+)?\/(.+?)(?:\.git)?\/?$/);
+  if (url) return `https://${url[1]}/${url[2]}`;
+  return null;
+}
+
 /** 一个改动的文件在面板里的样子:已暂存和未暂存分两列 */
 export type Change = { path: string; orig: string | null; code: string; staged: boolean; untracked: boolean };
 

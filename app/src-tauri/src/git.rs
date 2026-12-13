@@ -378,6 +378,67 @@ pub async fn git_commit_detail(root: String, hash: String) -> Result<CommitDetai
     .await
 }
 
+// ---------- 远端 ----------
+
+#[derive(Serialize)]
+pub struct Remote {
+    name: String,
+    fetch: String,
+    push: String,
+}
+
+/// 地址里的账号密码、令牌(`https://user:token@host/...`)换成 `***`,不在界面上明文显示
+fn hide_credentials(url: &str) -> String {
+    let Some(scheme_end) = url.find("://") else {
+        return url.to_owned();
+    };
+    let rest = &url[scheme_end + 3..];
+    let host_end = rest.find('/').unwrap_or(rest.len());
+    let Some(at) = rest[..host_end].rfind('@') else {
+        return url.to_owned();
+    };
+    format!("{}***@{}", &url[..scheme_end + 3], &rest[at + 1..])
+}
+
+#[tauri::command]
+pub async fn git_remotes(root: String) -> Result<Vec<Remote>, String> {
+    blocking(move || {
+        let raw = text(run(&root, &["remote", "-v"])?);
+        let mut remotes: Vec<Remote> = Vec::new();
+        // 每行 `origin<TAB>https://… (fetch)`,同一个远端拉取、推送各一行
+        for line in raw.lines() {
+            let Some((name, rest)) = line.split_once('\t') else {
+                continue;
+            };
+            let (url, kind) = rest.rsplit_once(' ').unwrap_or((rest, ""));
+            let url = hide_credentials(url);
+            let idx = match remotes.iter().position(|r| r.name == name) {
+                Some(i) => i,
+                None => {
+                    remotes.push(Remote { name: name.to_owned(), fetch: String::new(), push: String::new() });
+                    remotes.len() - 1
+                }
+            };
+            if kind == "(push)" {
+                remotes[idx].push = url;
+            } else {
+                remotes[idx].fetch = url;
+            }
+        }
+        Ok(remotes)
+    })
+    .await
+}
+
+/// 在浏览器里打开网页地址(只认 http/https,防止被拿来起别的程序)
+#[tauri::command]
+pub fn open_url(url: String) -> Result<(), String> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err(crate::tr!("只能打开网页地址:{url}", "Only web addresses can be opened: {url}"));
+    }
+    crate::proc::spawn_detached("explorer.exe", Path::new(&url)).map_err(|e| e.to_string())
+}
+
 // ---------- 分支 ----------
 
 #[derive(Serialize)]

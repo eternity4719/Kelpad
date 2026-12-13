@@ -12,6 +12,7 @@ import { lspChange, lspClose, lspOpen, severityName, type LspDiagnostic } from "
 import { cmPhrases, phraseSlot, relocalize } from "../lib/phrases";
 import { APPEARANCE_EVENT } from "../lib/appearance";
 import { LANG_EVENT, t } from "../lib/i18n";
+import { MarkdownView } from "./MarkdownView";
 
 export type FileInfo = { language: string; encoding: string; lines: number };
 export type Jump = { line: number; col: number; nonce: number };
@@ -25,6 +26,9 @@ type Props = {
   jump: Jump | undefined;
   /** 语言服务重启时加一,重新把文件交给它 */
   lspEpoch: number;
+  /** Markdown 文件显示渲染后的预览(编辑器留着,只是藏起来) */
+  preview: boolean;
+  onOpenFile: (path: string) => void;
   onInfo: (info: FileInfo) => void;
 };
 
@@ -53,7 +57,7 @@ function toCm(view: EditorView, list: LspDiagnostic[]): Diagnostic[] {
   });
 }
 
-export function CodeView({ root, path, name, visible, diagnostics, jump, lspEpoch, onInfo }: Props) {
+export function CodeView({ root, path, name, visible, diagnostics, jump, lspEpoch, preview, onOpenFile, onInfo }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const mtime = useRef(0);
@@ -199,7 +203,8 @@ export function CodeView({ root, path, name, visible, diagnostics, jump, lspEpoc
       {error && <div className="placeholder">{error}</div>}
       {content?.kind === "binary" && <div className="placeholder">{t("二进制文件({size}),不预览", { size: formatSize(content.size) })}</div>}
       {content?.kind === "tooLarge" && <div className="placeholder">{t("文件太大({size}),不打开", { size: formatSize(content.size) })}</div>}
-      <div ref={host} className="cm-host" style={{ display: content?.kind === "text" ? "block" : "none" }} />
+      {preview && content?.kind === "text" && <MarkdownView path={path} text={content.text} onOpenFile={onOpenFile} />}
+      <div ref={host} className="cm-host" style={{ display: content?.kind === "text" && !preview ? "block" : "none" }} />
     </div>
   );
 }
