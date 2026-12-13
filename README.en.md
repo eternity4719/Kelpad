@@ -95,7 +95,8 @@ and everything you only glance at (code, diffs, commit details, search results) 
 - Everything runs your local `git`, so hooks, credentials and config behave exactly as on the command line
 
 **⌨️ Terminal**
-- A real terminal: Windows ConPTY + xterm.js, true color, mouse and full-screen programs all work
+- A real terminal: ConPTY + xterm.js, true color, mouse and full-screen programs all work; like Windows Terminal it ships a newer ConPTY,
+  because the one built into Windows 10 turns dim gray text (PowerShell's inline predictions, Claude Code's hints) plain white
 - Tabs and side-by-side split; PowerShell / PowerShell 7 / Command Prompt / Git Bash
 - <kbd>Ctrl</kbd>+<kbd>F</kbd> in a terminal searches its output
 - Select and <kbd>Ctrl</kbd>+<kbd>C</kbd> to copy, right-click to paste, the same habits as Windows Terminal
@@ -324,3 +325,6 @@ with notes from `.github/release-notes/v<version>.md`. Every download is built b
 ## 📄 License
 
 [GPL-3.0](LICENSE)
+
+The desktop version bundles `conpty.dll` and `OpenConsole.exe` from Microsoft's [Windows Terminal](https://github.com/microsoft/terminal) (MIT);
+see [app/src-tauri/conpty](app/src-tauri/conpty).

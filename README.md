@@ -95,7 +95,8 @@ Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主�
 - 全部调本机 `git` 命令,钩子、凭据、配置和命令行完全一致
 
 **⌨️ 终端**
-- 真终端:Windows ConPTY + xterm.js,真彩色、鼠标、全屏程序都正常
+- 真终端:ConPTY + xterm.js,真彩色、鼠标、全屏程序都正常;和 Windows Terminal 一样自带新版 ConPTY,
+  Win10 系统自带的旧版会把灰色的「暗淡」字(PowerShell 的补全预测、Claude Code 的提示)变成白的
 - 多标签,还能左右分屏;PowerShell / PowerShell 7 / 命令提示符 / Git Bash 随便开
 - 终端里 <kbd>Ctrl</kbd>+<kbd>F</kbd> 在输出里找字
 - 选中即可 <kbd>Ctrl</kbd>+<kbd>C</kbd> 复制,右键粘贴,和 Windows Terminal 一个习惯
@@ -318,3 +319,6 @@ Docker 镜像 `ghcr.io/eternity4719/kelpad`)、打标签、发布 Release,
 ## 📄 许可
 
 [GPL-3.0](LICENSE)
+
+桌面版自带的 `conpty.dll`、`OpenConsole.exe` 来自微软的 [Windows Terminal](https://github.com/microsoft/terminal)(MIT),
+见 [app/src-tauri/conpty](app/src-tauri/conpty)。

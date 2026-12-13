@@ -63,6 +63,10 @@ MCP(`core/src/mcp.rs` + `app/src/hooks/useMcp.ts` + `app/src/lib/termRegistry.ts
   预览**单独一个端口**(桌面版 127.0.0.1 随机端口 + 核对 Host;网页版 `KELPAD_PREVIEW_PORT` 默认 8081),和 Kelpad 不同源,
   iframe 才能给 `allow-same-origin`(不给的话浏览器只发不带路径的 Referer,`/` 开头的路径认不出来),预览页的脚本又碰不到 Kelpad 的接口。
   别把预览挂回 Kelpad 自己的端口下。
+- 自带新版 ConPTY(`app/src-tauri/conpty/` + `src/conpty.rs`,来源、版本、校验值见那里的 README):**Win10 系统自带的 ConPTY 会删掉 SGR 2「暗淡」**
+  (2026-12-13 抓包实测:`ESC[2m` 整个丢,`ESC[97;2;3m` 只剩斜体和亮白),PowerShell 补全预测、cc 的灰字全变白。两个文件编进 exe,
+  启动时解压到 `%LOCALAPPDATA%\Kelpad\conpty\<版本>\` 再 `SetDllDirectoryW`,portable-pty 加载 `conpty.dll` 就先找到它。
+  终端灰字又变白了先查 Kelpad 起的终端是不是挂在这个目录的 OpenConsole.exe 下。网页版(Linux openpty)没有这个问题。
 - `pty.rs`:伪终端。shell 只认白名单 id(`list_shells`;Windows 上 pwsh/powershell/cmd/Git Bash,Linux 上 bash/zsh/fish/sh 里装了的),前端不能传任意程序路径;
   启动时去掉 `NO_COLOR`(从 Claude Code 里启动会带上它,终端全变黑白)。
 - `files.rs`:只读,不写项目文件。编码按 BOM → UTF-8 → GBK 认;`list_files` / `search_text` 用 `ignore` 按 .gitignore 遍历。

@@ -22,4 +22,6 @@ tauri-plugin-single-instance = "2"
 # 记住窗口大小、位置、是否最大化
 tauri-plugin-window-state = "2"
 kelpad-core = { path = "../../core" }
+# 把自带 ConPTY 的目录加进 DLL 搜索路径(src/conpty.rs)
+windows-sys = { version = "0.61", features = ["Win32_System_LibraryLoader"] }
 serde_json = "1"

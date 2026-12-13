@@ -1,6 +1,7 @@
 //! 桌面版:逻辑都在 kelpad-core,这里只把它接到 Tauri 上,再加几样只有 Windows 桌面才有的
 //! (资源管理器、右键菜单、记事本打开设置、窗口)。
 
+mod conpty;
 mod shell;
 
 use kelpad_core::commands::Core;
@@ -83,6 +84,8 @@ fn setup_core(app: &AppHandle) -> Result<Core, Box<dyn std::error::Error>> {
 
 pub fn run() {
     proc::contain_children();
+    // 开第一个终端之前:换成自带的新版 ConPTY(系统自带的会把灰色的「暗淡」字变成白的)
+    conpty::use_bundled();
     shell::sync_context_menu();
     tauri::Builder::default()
         // 必须第一个注册:再开一个 Kelpad 时把参数(右键菜单传来的文件夹)交给已经开着的这个,自己退出
