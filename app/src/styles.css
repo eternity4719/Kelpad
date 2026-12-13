@@ -1349,17 +1349,33 @@ kbd {
   background-color: rgba(240, 113, 120, 0.05);
 }
 
-/* 改了的字:整行不铺底色了,这几个字要够亮才一眼看得到(配色接近 GitHub 深色主题) */
+/* 改了的字:整行不铺底色了,这几个字要一眼看得到。底色中等亮度,字统一换成很浅的颜色(不用语法颜色):
+   紫、蓝、橙这些语法色压在红绿底上看不清,换成浅色不管原来什么颜色都读得出来 */
 .diff-host .cm-mergeView .cm-merge-a .cm-changedText,
 .diff-host .cm-editor .cm-deletedChunk .cm-deletedText {
-  background: rgba(248, 81, 73, 0.5);
+  background: rgba(248, 81, 73, 0.35);
   border-radius: 2px;
 }
 
 .diff-host .cm-mergeView .cm-merge-b .cm-changedText,
 .diff-host .cm-editor .cm-insertedLine .cm-changedText {
-  background: rgba(63, 185, 80, 0.5);
+  background: rgba(63, 185, 80, 0.35);
   border-radius: 2px;
+}
+
+/* 语法高亮的 span 可能在标记里面也可能在外面,两种都盖住 */
+.diff-host .cm-mergeView .cm-merge-a .cm-changedText,
+.diff-host .cm-mergeView .cm-merge-a .cm-changedText *,
+.diff-host .cm-editor .cm-deletedChunk .cm-deletedText,
+.diff-host .cm-editor .cm-deletedChunk .cm-deletedText * {
+  color: #ffe1df !important;
+}
+
+.diff-host .cm-mergeView .cm-merge-b .cm-changedText,
+.diff-host .cm-mergeView .cm-merge-b .cm-changedText *,
+.diff-host .cm-editor .cm-insertedLine .cm-changedText,
+.diff-host .cm-editor .cm-insertedLine .cm-changedText * {
+  color: #dcffe2 !important;
 }
 
 .diff-host .cm-collapsedLines {
