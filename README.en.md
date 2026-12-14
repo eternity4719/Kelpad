@@ -99,7 +99,7 @@ and everything you only glance at (code, diffs, commit details, search results) 
 **🍃 Lightweight**
 - A single exe, no installer; uses the system WebView2 instead of bundling a browser
 - Remembers the window size, position and maximized state
-- 12 color themes, dark and light (including JetBrains' Islands Dark), picked with live preview just like in Zed; add your own in settings.json
+- 13 color themes, dark and light (including Dark and Islands Dark from JetBrains IDEs), picked with live preview just like in Zed; add your own in settings.json
 - Separate font, size and weight settings for the interface, code and terminal
 - Interface in English or Simplified Chinese, following the system language by default
 
@@ -244,7 +244,7 @@ and **fonts and sizes for interface text, the code popup and the terminal**. The
 The interface size scales the whole interface, so nothing gets cramped.
 
 Themes are picked the way Zed does it: <kbd>Ctrl</kbd>+<kbd>K</kbd> then <kbd>Ctrl</kbd>+<kbd>T</kbd> (or click the theme in Settings), move with the arrow keys
-and the whole interface previews each theme, <kbd>Enter</kbd> applies it and <kbd>Esc</kbd> goes back. Built in: Kelpad Dark, Islands Dark (the new default of JetBrains IDEs), One Dark / Light, Ayu Dark / Light,
+and the whole interface previews each theme, <kbd>Enter</kbd> applies it and <kbd>Esc</kbd> goes back. Built in: Kelpad Dark, Dark and Islands Dark from JetBrains IDEs, One Dark / Light, Ayu Dark / Light,
 Gruvbox Dark / Light, Solarized Dark / Light and Rosé Pine / Dawn; the interface, syntax highlighting and terminal colors all change together.
 You can add your own in `settings.json` (see below).
 

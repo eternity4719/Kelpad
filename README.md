@@ -99,7 +99,7 @@ Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主�
 **🍃 轻**
 - 一个 exe,免安装;用系统自带的 WebView2,不打包浏览器内核
 - 记住窗口大小、位置和是否最大化
-- 12 套配色主题(深色、浅色都有,含 JetBrains 的 Islands Dark),和 Zed 一样上下键挑、实时预览;还能在 settings.json 里自己加
+- 13 套配色主题(深色、浅色都有,含 JetBrains IDE 的 Dark 和 Islands Dark),和 Zed 一样上下键挑、实时预览;还能在 settings.json 里自己加
 - 界面、代码、终端的字体字号各自能调
 - 界面支持简体中文和 English,默认跟随系统,设置里随时切换
 
@@ -240,7 +240,7 @@ macOS 版把下面的 <kbd>Ctrl</kbd> 都换成 <kbd>Cmd</kbd>,<kbd>Ctrl</kbd> �
 字体框会提示本机装了的字体,改了立刻生效、自动保存。界面字号会把整个界面一起放大缩小,不会挤。
 
 主题和 Zed 一样挑:<kbd>Ctrl</kbd>+<kbd>K</kbd> 再按 <kbd>Ctrl</kbd>+<kbd>T</kbd>(或设置里点主题),上下键挑到哪个整个界面就先换成哪个,
-回车定下来,<kbd>Esc</kbd> 换回原来的。自带 Kelpad Dark、Islands Dark(JetBrains IDE 的新默认主题)、One Dark / Light、Ayu Dark / Light、Gruvbox Dark / Light、
+回车定下来,<kbd>Esc</kbd> 换回原来的。自带 Kelpad Dark、JetBrains IDE 的 Dark 和 Islands Dark、One Dark / Light、Ayu Dark / Light、Gruvbox Dark / Light、
 Solarized Dark / Light、Rosé Pine / Dawn,界面、代码高亮、终端颜色一起换。也能在 `settings.json` 里自己加(见下面)。
 
 **文件打开方式**:默认弹窗(看完 <kbd>Esc</kbd> 回到终端);也可以选「和终端同一排标签」,打开的文件排在终端标签后面,

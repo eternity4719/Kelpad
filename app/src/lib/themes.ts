@@ -47,6 +47,16 @@ type Syntax = {
 
 export type Theme = { id: string; name: string; dark: boolean; palette: Palette; syntax?: Partial<Syntax> };
 
+/** JetBrains IDE 新界面的 Dark 和 Islands Dark 用同一套代码高亮和彩色(编辑器配色 expUI_darkScheme.xml / IslandSchemeDark.xml) */
+const JB_COLORS = {
+  red: "#f57e84", green: "#6aab73", yellow: "#d5b778", blue: "#56a8f5", magenta: "#c77dbb", cyan: "#2aacb8", orange: "#cf8e6d",
+  comment: "#7a7e85", selection: "#214283",
+};
+const JB_SYNTAX: Partial<Syntax> = {
+  keyword: "#cf8e6d", string: "#6aab73", number: "#2aacb8", func: "#56a8f5", type: "#bcbec4", prop: "#c77dbb",
+  tag: "#d5b778", attr: "#bababa", op: "#bcbec4", constant: "#c77dbb", meta: "#b3ae60",
+};
+
 export const THEMES: Theme[] = [
   {
     id: "kelpad-dark",
@@ -62,6 +72,19 @@ export const THEMES: Theme[] = [
     syntax: { prop: "#e6b673", attr: "#c3a6ff", op: "#89ddff", constant: "#ff9d7a", meta: "#82aaff" },
   },
   {
+    // JetBrains IDE 新界面的默认深色(界面 expUI_dark.theme.json 的 Gray1~12:编辑器 Gray1、工具窗口 Gray2、边框 Gray1)
+    id: "jetbrains-dark",
+    name: "Dark (JetBrains)",
+    dark: true,
+    palette: {
+      dark: true,
+      bg: "#1e1f22", side: "#2b2d30", hover: "#393b40", active: "#43454a", elev: "#2b2d30", border: "#1e1f22",
+      fg: "#bcbec4", dim: "#9da0a8", faint: "#6f737a", strong: "#dfe1e5", accent: "#548af7",
+      ...JB_COLORS,
+    },
+    syntax: JB_SYNTAX,
+  },
+  {
     // JetBrains IDE 2025.3 起的新默认主题(界面 ManyIslandsDark.theme.json + 编辑器 IslandSchemeDark.xml 里的色值)
     id: "islands-dark",
     name: "Islands Dark",
@@ -70,13 +93,9 @@ export const THEMES: Theme[] = [
       dark: true,
       bg: "#191a1c", side: "#212326", hover: "#26282c", active: "#33353b", elev: "#26282c", border: "#2b2d30",
       fg: "#bcbec4", dim: "#8b8e94", faint: "#73767c", strong: "#dfe1e5", accent: "#548af7",
-      red: "#f57e84", green: "#6aab73", yellow: "#d5b778", blue: "#56a8f5", magenta: "#c77dbb", cyan: "#2aacb8", orange: "#cf8e6d",
-      comment: "#7a7e85", selection: "#214283",
+      ...JB_COLORS,
     },
-    syntax: {
-      keyword: "#cf8e6d", string: "#6aab73", number: "#2aacb8", func: "#56a8f5", type: "#bcbec4", prop: "#c77dbb",
-      tag: "#d5b778", attr: "#bababa", op: "#bcbec4", constant: "#c77dbb", meta: "#b3ae60",
-    },
+    syntax: JB_SYNTAX,
   },
   {
     id: "one-dark",
