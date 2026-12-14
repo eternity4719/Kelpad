@@ -23,7 +23,41 @@ struct Session {
 }
 
 #[derive(Default, Clone)]
-pub struct Ptys(Arc<Mutex<HashMap<u32, Session>>>);
+pub struct Ptys {
+    sessions: Arc<Mutex<HashMap<u32, Session>>>,
+    /// 每个终端的输出往哪送。和 sessions 分开放:进程退出后会话就删了,
+    /// 但正在搬窗口(挂起)的终端,退出事件要留着等新窗口接上再交过去
+    sinks: Arc<Mutex<HashMap<u32, Arc<Mutex<Sink>>>>>,
+}
+
+/// 输出的去处:接着的回调,或者挂起时先攒着(终端搬到另一个窗口的那一小会儿)
+enum Sink {
+    Live(OnEvent),
+    Parked { events: Vec<PtyEvent>, bytes: usize },
+}
+
+/// 挂起时最多攒这么多输出,再多扔最早的(搬窗口只要几百毫秒,正常攒不到)
+const PARK_LIMIT: usize = 8 * 1024 * 1024;
+
+/// 交一条输出;返回 false 表示那头没人了,不用再读
+fn deliver(sink: &Mutex<Sink>, event: PtyEvent) -> bool {
+    let mut sink = sink.lock();
+    match &mut *sink {
+        Sink::Live(f) => f(event),
+        Sink::Parked { events, bytes } => {
+            if let PtyEvent::Data { b64 } = &event {
+                *bytes += b64.len();
+            }
+            events.push(event);
+            while *bytes > PARK_LIMIT && events.len() > 1 {
+                if let PtyEvent::Data { b64 } = events.remove(0) {
+                    *bytes -= b64.len();
+                }
+            }
+            true
+        }
+    }
+}
 
 #[derive(Serialize, Clone)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -172,17 +206,18 @@ impl Ptys {
                 }
             }
         });
-        self.0.lock().insert(id, Session { input, master: pair.master, killer, pid });
+        self.sessions.lock().insert(id, Session { input, master: pair.master, killer, pid });
 
-        let on_event = Arc::new(on_event);
-        let data_out = on_event.clone();
+        let sink = Arc::new(Mutex::new(Sink::Live(on_event)));
+        self.sinks.lock().insert(id, sink.clone());
+        let data_out = sink.clone();
         thread::spawn(move || {
             let mut buf = [0u8; 32 * 1024];
             loop {
                 match reader.read(&mut buf) {
                     Ok(0) | Err(_) => break,
                     Ok(n) => {
-                        if !data_out(PtyEvent::Data { b64: STANDARD.encode(&buf[..n]) }) {
+                        if !deliver(&data_out, PtyEvent::Data { b64: STANDARD.encode(&buf[..n]) }) {
                             break;
                         }
                     }
@@ -195,15 +230,52 @@ impl Ptys {
         thread::spawn(move || {
             let code = child.wait().map(|s| s.exit_code()).unwrap_or(1);
             thread::sleep(Duration::from_millis(150));
-            ptys.0.lock().remove(&id);
-            on_event(PtyEvent::Exit { code });
+            ptys.sessions.lock().remove(&id);
+            deliver(&sink, PtyEvent::Exit { code });
+            // 挂起着的留下,等新窗口接上把退出事件拿走
+            if matches!(*sink.lock(), Sink::Live(_)) {
+                ptys.sinks.lock().remove(&id);
+            }
         });
         Ok(())
     }
 
+    /// 挂起:输出先攒着,不往原来的窗口送(终端要搬到另一个窗口)
+    pub fn detach(&self, id: u32) {
+        let Some(sink) = self.sinks.lock().get(&id).cloned() else {
+            return;
+        };
+        let mut sink = sink.lock();
+        if matches!(*sink, Sink::Live(_)) {
+            *sink = Sink::Parked { events: Vec::new(), bytes: 0 };
+        }
+    }
+
+    /// 接上:先把挂起期间攒的交过去,再改成直接送。终端已经没了(或者没挂起过)返回 false
+    pub fn attach(&self, id: u32, on_event: OnEvent) -> bool {
+        let Some(sink) = self.sinks.lock().get(&id).cloned() else {
+            return false;
+        };
+        let mut guard = sink.lock();
+        let Sink::Parked { events, .. } = &mut *guard else {
+            return false;
+        };
+        let events = std::mem::take(events);
+        let exited = events.iter().any(|e| matches!(e, PtyEvent::Exit { .. }));
+        for e in events {
+            on_event(e);
+        }
+        *guard = Sink::Live(on_event);
+        drop(guard);
+        if exited {
+            self.sinks.lock().remove(&id);
+        }
+        true
+    }
+
     /// 排进这个终端的写线程,不等写完(按顺序写)
     pub fn write(&self, id: u32, data: &str) -> Result<(), String> {
-        let map = self.0.lock();
+        let map = self.sessions.lock();
         let Some(session) = map.get(&id) else {
             return Ok(());
         };
@@ -211,7 +283,7 @@ impl Ptys {
     }
 
     pub fn resize(&self, id: u32, cols: u16, rows: u16) -> Result<(), String> {
-        let map = self.0.lock();
+        let map = self.sessions.lock();
         let Some(session) = map.get(&id) else {
             return Ok(());
         };
@@ -223,7 +295,7 @@ impl Ptys {
 
     /// 全部结束(网页断开时)
     pub fn kill_all(&self) {
-        let sessions: Vec<Session> = self.0.lock().drain().map(|(_, s)| s).collect();
+        let sessions: Vec<Session> = self.sessions.lock().drain().map(|(_, s)| s).collect();
         for s in sessions {
             end(s);
         }
@@ -231,7 +303,7 @@ impl Ptys {
 
     /// 关标签页:结束整个终端进程。退出事件照常由等待线程发
     pub fn kill(&self, id: u32) {
-        let Some(session) = self.0.lock().remove(&id) else {
+        let Some(session) = self.sessions.lock().remove(&id) else {
             return;
         };
         end(session);

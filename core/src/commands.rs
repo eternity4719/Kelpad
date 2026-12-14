@@ -5,7 +5,8 @@
 
 use crate::mcp::Mcp;
 use crate::preview::{self, Previews};
-use crate::{Emit, files, git, i18n, settings, store};
+use crate::windows::Windows;
+use crate::{Emit, files, git, i18n, settings};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -15,6 +16,9 @@ use std::path::PathBuf;
 pub struct Core {
     pub previews: Previews,
     pub mcp: Mcp,
+    /// 各窗口的界面状态、项目和终端
+    pub windows: Windows,
+    emit: Emit,
     /// 设置、界面状态存在哪
     pub config_dir: PathBuf,
     /// HTML 预览网址的前缀,后面接 `<口令>/<路径>`(桌面版是本机小服务的地址,网页版是 `/preview/`)
@@ -23,12 +27,20 @@ pub struct Core {
 
 impl Core {
     pub fn new(emit: Emit, config_dir: PathBuf, preview_base: String) -> Self {
+        let windows = Windows::new(&config_dir);
         Self {
             previews: Previews::default(),
-            mcp: Mcp::new(emit, &config_dir),
+            mcp: Mcp::new(emit.clone(), &config_dir, windows.clone()),
+            windows,
+            emit,
             config_dir,
             preview_base,
         }
+    }
+
+    /// 往界面推事件(target = 哪个窗口,None 全部)
+    pub fn emit(&self, target: Option<&str>, name: &str, payload: Value) {
+        (self.emit)(target, name, payload);
     }
 
     pub fn call(&self, cmd: &str, args: Value) -> Result<Value, String> {
@@ -63,11 +75,22 @@ impl Core {
 
             "get_appearance" => ok(settings::get_appearance(dir)),
             "custom_themes" => ok(settings::load(dir).themes),
-            "save_appearance" => ok(settings::save_appearance(dir, a.get("appearance")?)?),
+            "save_appearance" => {
+                let appearance: settings::Appearance = a.get("appearance")?;
+                settings::save_appearance(dir, appearance.clone())?;
+                // 别的窗口跟着换字体、主题
+                self.emit(None, "appearance-changed", serde_json::to_value(appearance).map_err(|e| e.to_string())?);
+                ok(())
+            }
             "list_fonts" => ok(settings::list_fonts()),
             "set_language" => ok(i18n::set_language(&a.s("lang")?)),
-            "load_state" => ok(store::load_state(dir)?),
-            "save_state" => ok(store::save_state(dir, &a.s("json")?)?),
+            // 窗口:界面状态按窗口存;项目和终端同步过来,MCP 按它找窗口
+            "load_state" => ok(self.windows.load(&a.s("window")?)),
+            "save_state" => {
+                let state: Value = serde_json::from_str(&a.s("json")?).map_err(|e| e.to_string())?;
+                ok(self.windows.save(&a.s("window")?, state)?)
+            }
+            "window_sync" => ok(self.windows.sync(&a.s("window")?, &a.get::<Vec<String>>("projects")?, a.get("terminals")?)),
 
             // 自定义状态栏:跑一次设置里的命令,没配返回 null
             "statusline" => ok(crate::statusline::run(dir, &a.s("root")?, &a.get::<Value>("input")?)),

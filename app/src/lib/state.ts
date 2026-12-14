@@ -1,6 +1,6 @@
-// 跨重启保留的界面状态,整份存成 JSON(Rust 端只管读写文件)
+// 跨重启保留的界面状态,每个窗口一份(Rust 端 core/src/windows.rs 管读写,存在一个 state.json 里)
 import { loadState, saveState } from "./api";
-import { onExit } from "./ipc";
+import { onExit, WINDOW_LABEL } from "./ipc";
 
 export type Project = { id: string; name: string; path: string };
 
@@ -40,8 +40,8 @@ export const emptyView = (): ProjectView => ({ openFiles: [], activeFile: null, 
 
 export async function readPersisted(): Promise<Persisted> {
   const raw = await loadState();
-  if (!raw) return DEFAULT_STATE;
-  return { ...DEFAULT_STATE, ...(JSON.parse(raw) as Partial<Persisted>) };
+  if (!raw || typeof raw !== "object") return DEFAULT_STATE;
+  return { ...DEFAULT_STATE, ...(raw as Partial<Persisted>) };
 }
 
 let timer: number | undefined;
@@ -64,5 +64,5 @@ onExit(() => {
   window.clearTimeout(timer);
   const json = JSON.stringify(pending);
   pending = null;
-  return { cmd: "save_state", args: { json } };
+  return { cmd: "save_state", args: { window: WINDOW_LABEL, json } };
 });

@@ -66,7 +66,8 @@ async fn main() {
 
     let (events, _) = broadcast::channel::<String>(1024);
     let tx = events.clone();
-    let emit: kelpad_core::Emit = Arc::new(move |name, payload| {
+    // 网页版不分窗口:事件发给所有网页,MCP 调用由正在看的那个页面做(见 useMcp)
+    let emit: kelpad_core::Emit = Arc::new(move |_target, name, payload| {
         let _ = tx.send(json!({ "type": "event", "name": name, "payload": payload }).to_string());
     });
     // HTML 预览单独一个端口(和界面不同源,预览页的脚本碰不到 Kelpad 的接口);

@@ -38,6 +38,7 @@ cargo build -p kelpad-server   # 网页版;本机试跑:KELPAD_PASSWORD=testpass
   (滚动位置不丢)。打开文件的入口(目录树、Ctrl+P、搜索、diff 里的「打开文件」)都是先关当前弹窗再开代码窗,
   反过来代码窗刚弹出就被关掉;关弹窗后焦点还给终端,紧接着又开了弹窗就不抢。
 - 一个窗口管所有项目,左边项目列表切换,每个项目一套打开的文件和终端;切项目只换显示,终端进程不停。
+  也能开多个窗口(2026-12-14 用户要的,「有些人不喜欢全部项目才一个窗口」):每个窗口一组项目,项目右键「移到新窗口」终端跟着搬、进程不停。
 - 界面多语言(简体中文 / English,默认跟随系统)。**新加的界面文字一律写中文原文包 `t("…")`**(`lib/i18n.ts`),
   同时往那里的 `EN` 对照表加英文;占位符写 `{名字}`。写在对象里、用时再 t() 的(状态名、设置行)也要进对照表。
   改完跑 `npm run i18n:check`(`app/scripts/i18n-check.mjs`):列出没包 t() 的中文和缺英文的条目;有意不翻的行尾写 `// i18n-ignore`。
@@ -92,7 +93,17 @@ tabs 时 `CodeModal` 以 `inline` 嵌进终端区域,中间显示文件还是终
   Linux 上每个子进程自成进程组,`kill_tree` 杀整组。
 - `settings.rs`:配置目录下的 `settings.json`(桌面版 `%APPDATA%\com.kelpad.app`,网页版 `KELPAD_DATA`),每次现读。字体字号存在里面的 `appearance`,
   界面保存时只改这一项、别的内容原样留着;`list_fonts` 读注册表 Fonts 键列出本机字体。
-- `store.rs`:界面状态整份 JSON 存 `state.json`,格式由前端 `lib/state.ts` 定。
+- `windows.rs`:多窗口。每个窗口的界面状态(格式由前端 `lib/state.ts` 定)按窗口编号存,整份写进 `state.json`
+  (`{"version":2,"windows":[…]}`,老版本的单份当一个窗口);启动时第一份给 `main`,其余按 `w1`、`w2`… 由桌面版开出来。
+  界面同步过来每个窗口的项目和终端(`window_sync`,只有桌面版同步)、焦点先后:MCP 的调用按它交给对应窗口
+  (终端看谁开着、路径看谁的项目包含、列表类问每个窗口再拼起来;一个都没同步过就照旧广播,网页版就是这样),
+  「用 Kelpad 打开」的文件夹也按它找窗口。`Emit` 带目标窗口(None = 全部)。
+- 搬终端(`pty.rs` 的 `detach` / `attach`):挂起时输出攒在后端(最多 8 MB),新窗口先用 `@xterm/addon-serialize` 取下的屏幕画上、
+  再接上,攒的接着画;进程退出了也留着退出事件等新窗口拿。终端编号按窗口分段(`ipc.TERMINAL_ID_BASE`,w1 从 100001 起),搬过去编号不变。
+  桌面版 `lib.rs` 的 `Desk` 记终端归哪个窗口:关掉一个窗口时结束它的终端,**等 2 秒**程序还开着才把项目还给最近用的窗口(`projects-returned`)。
+  Windows 上退出程序就是一个个关窗口(任务栏「关闭所有窗口」也是),马上还的话关到最后全并进一个窗口,多窗口永远恢复不出来;
+  2 秒内程序退出了就不还,几个窗口下次原样恢复。新窗口照主窗口的配置开(`create_window`),权限文件 `windows: ["*"]`。
+  改了字体主题发 `appearance-changed`,别的窗口跟着换。
 
 桌面版 `app/src-tauri/src/`:`lib.rs` 只做接线(`call` 转内核、终端接 Tauri Channel、启动预览小服务)和桌面才有的
 (`open_url`、用文本编辑器打开设置);`shell.rs` 是命令行带文件夹、资源管理器右键菜单(只有 Windows)、在资源管理器 / 访达中显示。
@@ -146,6 +157,13 @@ Docker 镜像 `Dockerfile`(node:22-bookworm-slim 底子,带 git/ssh;程序在 Ac
   IDEA 看着清楚就是这个原因(默认 JetBrains Mono,中文走雅黑)。用户本机的 JetBrains Mono 是从 IDEA 的 `jbr/lib/fonts` 装到用户字体里的。
   所以界面、代码、终端默认字体都是 JetBrains Mono(`@fontsource-variable/jetbrains-mono` 打包进界面,本机装了的优先),终端默认灰度抗锯齿;
   xterm 建的时候就量字宽,App 等 `webFontsReady()` 再放出界面状态建终端。
+- **建窗口的命令必须是 async**(`open_window`):Windows 上在同步命令里建窗口会死锁(WebView2 的问题,Tauri 文档写着),
+  2026-12-14 第一版多窗口就是这样,点「新窗口」整个程序卡死。
+- **前端 `listen` 要带 `target: WINDOW_LABEL`**(`ipc.listen` 已经带了):Tauri 2 不带 target 默认收「任意目标」,
+  后端 `emit_to` 发给别的窗口的也会收到,MCP 调用被几个窗口同时执行、谁先回算谁的(测出来是时好时坏的「no terminal」)。
+- 测多窗口不用关掉自己所在的 Kelpad:`npx tauri build --no-bundle --config <只写 {"identifier":"com.kelpad.test"} 的文件>` 编个测试版,
+  配置目录、单实例都和正式版分开;它的 `settings.json` 写 `"mcpPort": 7718` 就能用 MCP 驱动。测完删 `%APPDATA%` 和 `%LOCALAPPDATA%` 下的 `com.kelpad.test`。
+  脚本点击前已经在最前面就别再激活窗口:激活会触发 blur,右键菜单收起,点击落到下面的项目上。
 - 不要 React StrictMode:开发模式会把终端组件挂两次,起两个 shell。
 - ConPTY 在程序退出后读端不结束,要在等待线程里把伪终端关掉(`pty.rs` 里 wait 之后 remove)。
 - 用模拟按键(SendKeys)测终端会被中文输入法改写(空格被吃、单词被联想),测输入走剪贴板粘贴。

@@ -8,12 +8,13 @@ import { SearchAddon } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { UnicodeGraphemesAddon } from "@xterm/addon-unicode-graphemes";
 import { WebglAddon } from "@xterm/addon-webgl";
+import { SerializeAddon } from "@xterm/addon-serialize";
 import "@xterm/xterm/css/xterm.css";
-import { decodeBase64, ptyKill, ptyResize, ptySpawn, ptyWrite } from "../lib/api";
+import { decodeBase64, ptyAttach, ptyKill, ptyResize, ptySpawn, ptyWrite, type PtyEvent } from "../lib/api";
 import { IS_MAC_APP, modKey, openExternal } from "../lib/ipc";
 import { APPEARANCE_EVENT, terminalFont } from "../lib/appearance";
 import { getTheme, terminalSearchColors, terminalTheme, THEME_EVENT } from "../lib/themes";
-import { registerTerminal, runStartupCommand, unregisterTerminal } from "../lib/termRegistry";
+import { mcpOwned, registerTerminal, runStartupCommand, unregisterTerminal, type MovedTerminal } from "../lib/termRegistry";
 // 这个文件里 t 是终端对象,翻译函数换个名字
 import { t as tr } from "../lib/i18n";
 
@@ -25,12 +26,14 @@ type Props = {
   shell: string;
   cwd: string;
   slot: Slot;
+  /** 从别的窗口搬过来的:不开新 shell,画上原来的屏幕再接上还在跑的进程 */
+  moved?: MovedTerminal;
   onExit: (code: number) => void;
   onTitle: (title: string) => void;
   onFocus: () => void;
 };
 
-export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }: Props) {
+export function TerminalView({ id, shell, cwd, slot, moved, onExit, onTitle, onFocus }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
   const fit = useRef<FitAddon | null>(null);
@@ -74,6 +77,9 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
     const s = new SearchAddon();
     t.loadAddon(s);
     search.current = s;
+    // 搬到别的窗口时把屏幕(含回滚区)取下来带过去
+    const serializer = new SerializeAddon();
+    t.loadAddon(serializer);
     const resultsSub = s.onDidChangeResults(({ resultIndex, resultCount }) => setHits({ index: resultIndex, count: resultCount }));
     t.open(host.current!);
     try {
@@ -84,7 +90,18 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
       // 显卡不支持就用默认的 DOM 渲染
     }
     term.current = t;
-    registerTerminal(id, t);
+    // 后端推来的输出和退出
+    const onPty = (e: PtyEvent) => {
+      if (e.kind === "data") {
+        t.write(decodeBase64(e.b64));
+        return;
+      }
+      t.write(`\r\n\x1b[90m${tr("[进程已退出,代码 {code}]", { code: e.code })}\x1b[0m\r\n`);
+      callbacks.current.onExit(e.code);
+    };
+    registerTerminal(id, t, serializer, () => void ptyAttach(id, onPty));
+    // 搬过来的 AI 开的终端,AI 照样能往里输入、能关
+    if (moved?.byAi) mcpOwned.add(id);
     fit.current = f;
     // 藏着开的(AI 经 MCP 在别的项目里开的)量不出尺寸,硬量会量成十来列宽,里面跑的程序(cc)全挤成一条;
     // 先给个常见大小,切过去显示时再按实际大小量(见下面 slot 那段)
@@ -140,17 +157,24 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
     const dataSub = t.onData((d) => void ptyWrite(id, d));
     const titleSub = t.onTitleChange((title) => callbacks.current.onTitle(title));
 
-    void ptySpawn(id, shell, cwd, t.cols, t.rows, (e) => {
-      if (e.kind === "data") {
-        t.write(decodeBase64(e.b64));
-        return;
-      }
-      t.write(`\r\n\x1b[90m${tr("[进程已退出,代码 {code}]", { code: e.code })}\x1b[0m\r\n`);
-      callbacks.current.onExit(e.code);
-    })
-      // 经 MCP 开的、带了命令的(比如 claude):shell 起来就执行
-      .then(() => runStartupCommand(id))
-      .catch((err) => t.write(`\x1b[31m${String(err)}\x1b[0m\r\n`));
+    // 从别的窗口搬过来的(只在挂上时看一次):按原来的行列画上原来的屏幕,再接上后端还在跑的进程,
+    // 挂起期间攒的输出接着画;然后按这边的大小重排。不是搬来的就开一个新 shell
+    const start = moved
+      ? new Promise<void>((r) => {
+          t.resize(moved.cols, moved.rows);
+          t.write(moved.data, r);
+        })
+          .then(() => ptyAttach(id, onPty))
+          .then((alive) => {
+            if (!alive) onPty({ kind: "exit", code: -1 });
+            if (host.current?.offsetParent == null) return;
+            f.fit();
+            void ptyResize(id, t.cols, t.rows);
+          })
+      : ptySpawn(id, shell, cwd, t.cols, t.rows, onPty)
+          // 经 MCP 开的、带了命令的(比如 claude):shell 起来就执行
+          .then(() => runStartupCommand(id));
+    start.catch((err) => t.write(`\x1b[31m${String(err)}\x1b[0m\r\n`));
 
     // 容器尺寸变了(拖分隔条、改窗口大小)就重排行列并告诉伪终端
     let pending = 0;
@@ -190,8 +214,8 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
       resultsSub.dispose();
       dataSub.dispose();
       titleSub.dispose();
-      void ptyKill(id);
-      unregisterTerminal(id);
+      // 搬到别的窗口的进程还要接着跑,只有真关掉才结束
+      if (!unregisterTerminal(id)) void ptyKill(id);
       t.dispose();
     };
   }, [id, shell, cwd]);

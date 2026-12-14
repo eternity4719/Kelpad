@@ -13,6 +13,12 @@ export const IS_TAURI = "__TAURI_INTERNALS__" in window;
  */
 export const IS_MAC_APP = IS_TAURI && /Mac/.test(navigator.userAgent);
 
+/** 这个窗口的编号:桌面版主窗口 main、新开的 w1、w2…;网页版只有 main */
+export const WINDOW_LABEL = IS_TAURI ? getCurrentWindow().label : "main";
+
+/** 终端编号按窗口分段(main 从 1 起,w1 从 100001 起…),几个窗口开的终端编号不撞;搬到别的窗口时编号不变 */
+export const TERMINAL_ID_BASE = (Number(WINDOW_LABEL.replace(/^w/, "")) || 0) * 100000;
+
 /** 快捷键的主修饰键按下没有:Mac 桌面版看 Cmd,别的看 Ctrl */
 export const modKey = (e: { ctrlKey: boolean; metaKey: boolean }) => (IS_MAC_APP ? e.metaKey : e.ctrlKey);
 
@@ -131,7 +137,9 @@ function wsSend(msg: object) {
 /** 订阅后端推来的事件(AI 经 MCP 的调用;桌面版还有「打开文件夹」)。返回取消订阅 */
 export function listen<T>(name: string, handler: (payload: T) => void): () => void {
   if (IS_TAURI) {
-    const un = tauriListen<T>(name, ({ payload }) => handler(payload));
+    // 只收发给这个窗口的(和发给所有窗口的)。不带 target 的默认是「任意目标」,后端发给别的窗口的也会收到:
+    // MCP 调用会被几个窗口同时执行、谁先回算谁的
+    const un = tauriListen<T>(name, ({ payload }) => handler(payload), { target: WINDOW_LABEL });
     return () => void un.then((f) => f());
   }
   const set = eventHandlers.get(name) ?? new Set();
@@ -175,6 +183,19 @@ export async function ptyWrite(id: number, data: string) {
 export async function ptyResize(id: number, cols: number, rows: number) {
   if (IS_TAURI) return invoke<void>("pty_resize", { id, cols, rows });
   wsSend({ op: "resize", id, cols, rows });
+}
+
+/** 终端要搬到别的窗口:挂起,输出先攒在后端(只有桌面版能开多个窗口) */
+export async function ptyDetach(id: number) {
+  if (IS_TAURI) return invoke<void>("pty_detach", { id });
+}
+
+/** 接上搬过来的终端:先收到挂起期间攒的输出,之后照常。终端已经没了返回 false */
+export async function ptyAttach(id: number, onEvent: (e: PtyEvent) => void): Promise<boolean> {
+  if (!IS_TAURI) return false;
+  const channel = new Channel<PtyEvent>();
+  channel.onmessage = onEvent;
+  return invoke<boolean>("pty_attach", { id, onEvent: channel });
 }
 
 export async function ptyKill(id: number) {

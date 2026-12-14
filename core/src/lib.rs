@@ -13,9 +13,10 @@ pub mod pty;
 pub mod secret;
 pub mod settings;
 pub mod statusline;
-pub mod store;
+pub mod windows;
 
 use std::sync::Arc;
 
-/// 往界面推一个事件:事件名 + 内容(桌面版转成 Tauri 事件,网页版发到 WebSocket)
-pub type Emit = Arc<dyn Fn(&str, serde_json::Value) + Send + Sync>;
+/// 往界面推一个事件:发给哪个窗口(None = 全部)、事件名、内容。
+/// 桌面版转成 Tauri 事件;网页版发到 WebSocket,不分窗口(每个网页自己判断要不要管)
+pub type Emit = Arc<dyn Fn(Option<&str>, &str, serde_json::Value) + Send + Sync>;

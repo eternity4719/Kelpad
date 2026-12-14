@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { ChevronDown, Columns2, FileCode2, Plus, SquareTerminal, X } from "lucide-react";
 import type { ShellInfo } from "../lib/api";
+import type { MovedTerminal } from "../lib/termRegistry";
 import { t } from "../lib/i18n";
 import { useClickOutside } from "../hooks/ui";
 
@@ -16,6 +17,8 @@ export type TermTab = {
   cwd?: string;
   /** AI 经 MCP 标的状态:进行中 / 完成 / 出错 + 一句话;完成、出错在用户点开这个标签后清掉 */
   status?: TermStatus;
+  /** 从别的窗口搬过来的:进程还在后端跑,先把原来的屏幕画上再接上它(不另开 shell) */
+  moved?: MovedTerminal;
 };
 
 export type TermStatus = { state: "running" | "done" | "error"; message?: string };

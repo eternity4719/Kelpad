@@ -4,13 +4,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
-import { baseName, lastSep, listShells, pathIsDir, pathKey, relativePath, trimSep, revealInExplorer, startupFolder, type Entry, type ShellInfo } from "./lib/api";
-import { IS_MAC_APP, IS_TAURI, listen, modKey, setWindowTitle } from "./lib/ipc";
+import {
+  baseName,
+  lastSep,
+  listShells,
+  openWindow,
+  pathIsDir,
+  pathKey,
+  relativePath,
+  trimSep,
+  revealInExplorer,
+  startupFolder,
+  takeHandoff,
+  windowSync,
+  type Entry,
+  type ShellInfo,
+} from "./lib/api";
+import { IS_MAC_APP, IS_TAURI, listen, modKey, setWindowTitle, WINDOW_LABEL } from "./lib/ipc";
 import { FolderPicker } from "./components/FolderPicker";
-import { Copy, FileText, FolderOpen, SquareTerminal } from "lucide-react";
+import { AppWindow, Copy, FileText, FolderOpen, SquareTerminal, X } from "lucide-react";
 import { ContextMenu } from "./components/ContextMenu";
 import { absPath, gitDiscard, gitStage, gitUnstage, type Change } from "./lib/git";
-import { emptyView, persistSoon, readPersisted, type Persisted, type ProjectView } from "./lib/state";
+import { emptyView, persistSoon, readPersisted, type Persisted, type Project, type ProjectView } from "./lib/state";
+import { cancelMove, detachForMove } from "./lib/termRegistry";
+import type { TermTab } from "./components/TerminalPane";
+import type { ProjectTerms } from "./hooks/useTerminals";
 import { applyAppearance, EMPTY as EMPTY_APPEARANCE, loadAppearance, saveAppearance, webFontsReady, type Appearance } from "./lib/appearance";
 import { loadCustomThemes } from "./lib/themes";
 import { ThemePicker } from "./components/ThemePicker";
@@ -57,6 +75,9 @@ type ModalState =
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
+/** 项目搬到新窗口时交过去的:项目、它打开的文件和目录、终端(带屏幕内容,进程不停) */
+type Handoff = { project: Project; view: ProjectView; terms: ProjectTerms | null };
+
 export function App() {
   // 语言一变整个界面重新渲染(各处 t() 现取当前语言)
   useLang();
@@ -74,9 +95,26 @@ export function App() {
   tabsModeRef.current = tabsMode;
   const dragBase = useRef(0);
 
+  const { toasts, toast, close: closeToast } = useToasts();
+  const terms = useTerminals(shells);
+  const termsRef = useRef(terms.terms);
+  termsRef.current = terms.terms;
+
   useEffect(() => {
-    // 终端要等打包的字体到了再建(见 webFontsReady),界面状态读到也先不放出来
-    void Promise.all([readPersisted(), webFontsReady()]).then(([s]) => setSt(s));
+    // 终端要等打包的字体到了再建(见 webFontsReady),界面状态读到也先不放出来。
+    // 别的窗口把项目搬过来开的这个窗口:收下项目和它的终端,切过去
+    void Promise.all([readPersisted(), webFontsReady(), takeHandoff()]).then(([s, , raw]) => {
+      const h = raw as Handoff | null;
+      if (!h) return setSt(s);
+      const p = h.project;
+      if (h.terms) terms.adopt(p.id, h.terms);
+      setSt({
+        ...s,
+        projects: s.projects.some((x) => x.id === p.id) ? s.projects : [...s.projects, p],
+        activeId: p.id,
+        views: { ...s.views, [p.id]: h.view },
+      });
+    });
     void listShells().then(setShells);
     // 自定义主题先读进来,设置里选的可能就是它
     void Promise.all([loadAppearance(), loadCustomThemes()]).then(([a]) => {
@@ -97,9 +135,7 @@ export function App() {
   const shownFileRef = useRef(shownFile);
   shownFileRef.current = shownFile;
 
-  const { toasts, toast, close: closeToast } = useToasts();
   const git = useGitStatus(root);
-  const terms = useTerminals(shells);
   const statusLine = useStatusLine(root, project?.name ?? null, view.activeFile);
 
   /** AI 经 MCP 给终端标签标的状态:按项目汇总(画在项目名后面)、全局计数(状态栏)、第一个有结果的标签(状态栏点了跳过去) */
@@ -180,13 +216,41 @@ export function App() {
     if (typeof picked === "string") addProjectPath(picked);
   }, [addProjectPath]);
 
-  // 命令行带了文件夹(右键菜单「用 Kelpad 打开」)、或者已经开着时又被这样打开一次:加成项目
+  // 命令行带了文件夹(右键菜单「用 Kelpad 打开」)、或者已经开着时又被这样打开一次:加成项目。
+  // 启动时带的只给主窗口(恢复出来的、后开的窗口别再加一遍);后来的由后端交给开着这个项目的窗口或最近用的窗口
   const loaded = !!st;
   useEffect(() => {
     if (!loaded || !IS_TAURI) return;
-    void startupFolder().then((dir) => dir && addProjectPath(dir));
+    if (WINDOW_LABEL === "main") void startupFolder().then((dir) => dir && addProjectPath(dir));
     return listen<string>("open-folder", addProjectPath);
   }, [loaded, addProjectPath]);
+
+  // 别的窗口关掉了:它的项目回到这个窗口(终端已经跟着那个窗口结束了)
+  useEffect(() => {
+    if (!loaded || !IS_TAURI) return;
+    return listen<Project[]>("projects-returned", (ps) => ps.forEach((p) => ensureProject(p.path, false)));
+  }, [loaded, ensureProject]);
+
+  // 别的窗口改了字体、主题:跟着换
+  useEffect(
+    () =>
+      listen<Appearance>("appearance-changed", (a) => {
+        applyAppearance(a);
+        setAppearance(a);
+      }),
+    [],
+  );
+
+  // 告诉后端这个窗口有哪些项目、终端(AI 经 MCP 的调用、「用 Kelpad 打开」按它找窗口)。
+  // 终端标题一直在变,按编号串比较,只在开关终端时同步
+  const projectPaths = st?.projects.map((p) => p.path).join("\n") ?? "";
+  const terminalIds = Object.values(terms.terms)
+    .flatMap((x) => x.tabs.map((tab) => tab.id))
+    .join(",");
+  useEffect(() => {
+    if (!loaded || !IS_TAURI) return;
+    void windowSync(projectPaths ? projectPaths.split("\n") : [], terminalIds ? terminalIds.split(",").map(Number) : []).catch(() => {});
+  }, [loaded, projectPaths, terminalIds]);
 
   const [treeMenu, setTreeMenu] = useState<{ entry: Entry; x: number; y: number } | null>(null);
   const openTreeMenu = useCallback((entry: Entry, x: number, y: number) => setTreeMenu({ entry, x, y }), []);
@@ -235,11 +299,43 @@ export function App() {
         const activeId = s.activeId === id ? (projects[0]?.id ?? null) : s.activeId;
         return { ...s, projects, views, activeId };
       });
-      // 去掉它的终端(组件卸载时结束进程)
+      // 去掉它的终端(组件卸载时结束进程;搬到别的窗口的不结束)
       terms.drop(id);
     },
     [update, terms.drop],
   );
+
+  /**
+   * 把项目搬到一个新窗口:终端先在后端挂起(进程不停、输出攒着),带上屏幕内容交给新窗口,新窗口画上屏幕再接上;
+   * 这边把项目从列表里去掉。开窗口失败就把终端接回来
+   */
+  const moveToNewWindow = useCallback(
+    async (pid: string) => {
+      const s = stRef.current;
+      const p = s?.projects.find((x) => x.id === pid);
+      if (!s || !p) return;
+      const pt = termsRef.current[pid];
+      const tabs: TermTab[] = [];
+      try {
+        for (const tab of pt?.tabs ?? []) {
+          const moved = await detachForMove(tab.id);
+          tabs.push(moved ? { ...tab, moved } : tab);
+        }
+        const handoff: Handoff = { project: p, view: s.views[pid] ?? emptyView(), terms: pt && tabs.length > 0 ? { ...pt, tabs } : null };
+        await openWindow(handoff);
+      } catch (e) {
+        // 哪一步出错都把已经挂起的终端接回来(挂起了一半也算)
+        for (const tab of pt?.tabs ?? []) cancelMove(tab.id);
+        toast("error", t("移到新窗口失败"), String(e));
+        return;
+      }
+      removeProject(pid);
+    },
+    [removeProject, toast],
+  );
+
+  const newWindow = useCallback(() => void openWindow().catch((e) => toast("error", t("开新窗口失败"), String(e))), [toast]);
+  const [projectMenu, setProjectMenu] = useState<{ id: string; x: number; y: number } | null>(null);
 
   // ---------- 文件 ----------
 
@@ -401,6 +497,12 @@ export function App() {
         setModal({ kind: "search" });
         return;
       }
+      // 新窗口(桌面版):每个窗口一组项目
+      if (mod && e.shiftKey && key === "n" && IS_TAURI) {
+        take();
+        newWindow();
+        return;
+      }
       if (mod &&e.shiftKey && key === "g") {
         take();
         toggleGit();
@@ -438,7 +540,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [project, terms.open, closeFile, view.activeFile, update, modal?.kind, shownFile, showTerminal]);
+  }, [project, terms.open, closeFile, view.activeFile, update, modal?.kind, shownFile, showTerminal, newWindow]);
 
   useEffect(() => {
     if (!import.meta.env.PROD) return;
@@ -491,6 +593,8 @@ export function App() {
             onAdd={addProject}
             onRemove={removeProject}
             onMove={moveProject}
+            onMenu={(id, x, y) => setProjectMenu({ id, x, y })}
+            onNewWindow={IS_TAURI ? newWindow : undefined}
             marks={termMarks.byProject}
           />
           {project && (
@@ -562,6 +666,7 @@ export function App() {
                     shell={tab.shell}
                     cwd={tab.cwd ?? owner.path}
                     slot={slotOf(pt, tab.id, pid === st.activeId)}
+                    moved={tab.moved}
                     // 正常退出(敲了 exit)直接关掉标签,出错退出留着让人看输出
                     onExit={(code) => (code === 0 ? terms.close(pid, tab.id) : terms.update(pid, tab.id, { exited: true }))}
                     onTitle={(title) => terms.update(pid, tab.id, { title })}
@@ -707,6 +812,19 @@ export function App() {
         />
       )}
       <Toasts toasts={toasts} onClose={closeToast} />
+      {projectMenu && (
+        <ContextMenu
+          x={projectMenu.x}
+          y={projectMenu.y}
+          onClose={() => setProjectMenu(null)}
+          items={[
+            ...(IS_TAURI
+              ? [{ label: t("移到新窗口"), icon: <AppWindow size={14} />, onClick: () => void moveToNewWindow(projectMenu.id) }]
+              : []),
+            { label: t("从列表移除"), icon: <X size={14} />, onClick: () => removeProject(projectMenu.id) },
+          ]}
+        />
+      )}
       {project && treeMenu && (
         <ContextMenu
           x={treeMenu.x}

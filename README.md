@@ -60,7 +60,9 @@ Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主�
 - 改过的文件按 Git 状态上色,有报错的文件名标红
 - 右键文件或文件夹:复制路径 / 相对路径、在资源管理器中显示、在这里开一个终端
 - 把文件夹拖进窗口就加成项目(拖文件进来直接打开),项目列表按住拖动排序
-- 资源管理器里右键文件夹「用 Kelpad 打开」(设置里开);已经开着就切过去,不会多开一个窗口
+- 不想全挤在一个窗口也行:<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> 开新窗口,每个窗口管自己那组项目;
+  项目右键「移到新窗口」,终端跟着搬过去,里面跑着的程序(比如 cc)不中断。关掉程序再打开,几个窗口原样回来
+- 资源管理器里右键文件夹「用 Kelpad 打开」(设置里开);已经开着就交给开着这个项目的窗口,不会多开一个程序
 - <kbd>Ctrl</kbd>+<kbd>P</kbd> 按文件名模糊查找,<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> 全项目搜索(遵守 `.gitignore`,支持正则)
 
 **📄 看代码**
@@ -222,6 +224,7 @@ macOS 版把下面的 <kbd>Ctrl</kbd> 都换成 <kbd>Cmd</kbd>,<kbd>Ctrl</kbd> �
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> | 全项目搜索 |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>G</kbd> | 打开 / 收起 Git 面板 |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> | 新开一个终端 |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>N</kbd> | 新窗口(桌面版) |
 | <kbd>Ctrl</kbd> + <kbd>,</kbd> | 设置(主题、语言、字体、字号) |
 | <kbd>Ctrl</kbd> + <kbd>K</kbd> 再 <kbd>Ctrl</kbd> + <kbd>T</kbd> | 选主题(上下键预览) |
 | <kbd>Ctrl</kbd> + <kbd>W</kbd> | 代码窗里:关闭当前文件(代码窗没开时留给终端) |

@@ -1,6 +1,6 @@
 // 和后端打交道的薄封装,命令名和参数与 core/src/commands.rs 的命令表一一对应
-import { call, desktop, IS_TAURI, PREVIEW_PORT, SEP } from "./ipc";
-export { ptySpawn, ptyWrite, ptyResize, ptyKill, type PtyEvent } from "./ipc";
+import { call, desktop, IS_TAURI, PREVIEW_PORT, SEP, WINDOW_LABEL } from "./ipc";
+export { ptySpawn, ptyWrite, ptyResize, ptyKill, ptyDetach, ptyAttach, type PtyEvent } from "./ipc";
 
 export type Entry = { name: string; path: string; dir: boolean };
 
@@ -26,11 +26,21 @@ export async function previewUrl(root: string, path: string) {
   return IS_TAURI ? url : `${location.protocol}//${location.hostname}:${PREVIEW_PORT}${url}`;
 }
 
-export const loadState = () => call<string | null>("load_state");
-export const saveState = (json: string) => call<void>("save_state", { json });
+/** 这个窗口的界面状态(按窗口分开存,见 core/src/windows.rs) */
+export const loadState = () => call<unknown>("load_state", { window: WINDOW_LABEL });
+export const saveState = (json: string) => call<void>("save_state", { window: WINDOW_LABEL, json });
 
 // 只有桌面版才有
 export const startupFolder = () => desktop<string | null>("startup_folder");
+
+/** 开一个新窗口(桌面版);handoff 是交给它的项目和终端(从这个窗口搬过去的) */
+export const openWindow = (handoff: unknown = null) => desktop<string>("open_window", { handoff });
+/** 新窗口加载完拿别的窗口交过来的东西,没有就是 null */
+export const takeHandoff = () => (IS_TAURI ? desktop<unknown>("take_handoff") : Promise.resolve(null));
+
+/** 告诉后端这个窗口现在有哪些项目、终端(MCP 的调用、「用 Kelpad 打开」的文件夹按它交给对应的窗口) */
+export const windowSync = (projects: string[], terminals: number[]) =>
+  call<void>("window_sync", { window: WINDOW_LABEL, projects, terminals });
 export const revealInExplorer = (path: string) => desktop<void>("reveal_in_explorer", { path });
 export const contextMenuEnabled = () => desktop<boolean>("context_menu_enabled");
 export const setContextMenu = (enable: boolean, label: string) => desktop<void>("set_context_menu", { enable, label });

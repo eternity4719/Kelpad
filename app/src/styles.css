@@ -144,6 +144,13 @@ kbd {
   flex-shrink: 0;
 }
 
+/* 标题栏右边几个小按钮排一起 */
+.section-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .icon-btn {
   display: inline-flex;
   align-items: center;

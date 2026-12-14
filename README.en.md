@@ -60,7 +60,10 @@ and everything you only glance at (code, diffs, commit details, search results) 
 - Changed files are colored by Git status, files with errors turn red
 - Right-click a file or folder: copy its path or relative path, reveal it in File Explorer, open a terminal there
 - Drop a folder on the window to add it as a project (drop a file to open it); drag projects to reorder them
-- "Open with Kelpad" on folders in File Explorer (enable it in Settings); an already open Kelpad takes over instead of opening a second window
+- Prefer separate windows? <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> opens a new one, each window with its own projects;
+  right-click a project → "Move to New Window" and its terminals come along, programs inside (like Claude Code) keep running.
+  Quit and reopen, and all windows come back
+- "Open with Kelpad" on folders in File Explorer (enable it in Settings); an already open Kelpad hands it to the window that has that project
 - <kbd>Ctrl</kbd>+<kbd>P</kbd> fuzzy file finder, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> project-wide search (respects `.gitignore`, supports regex)
 
 **📄 Viewing code**
@@ -226,6 +229,7 @@ The web version uses <kbd>Ctrl</kbd> in every browser, Mac included: <kbd>Cmd</k
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>F</kbd> | Search the whole project |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>G</kbd> | Show / hide the Git panel |
 | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> | New terminal |
+| <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>N</kbd> | New window (desktop) |
 | <kbd>Ctrl</kbd> + <kbd>,</kbd> | Settings (theme, language, fonts, sizes) |
 | <kbd>Ctrl</kbd> + <kbd>K</kbd> then <kbd>Ctrl</kbd> + <kbd>T</kbd> | Choose a theme (arrow keys preview) |
 | <kbd>Ctrl</kbd> + <kbd>W</kbd> | In the code popup: close the current file (otherwise left to the terminal) |

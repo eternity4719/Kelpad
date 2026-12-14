@@ -1,6 +1,7 @@
 // 各项目的终端标签:开、关、分屏、改标题。进程本身由 TerminalView 组件管(挂上就起,卸下就结束)
 import { useCallback, useRef, useState } from "react";
 import type { ShellInfo } from "../lib/api";
+import { TERMINAL_ID_BASE } from "../lib/ipc";
 import type { TermTab } from "../components/TerminalPane";
 import type { Slot } from "../components/TerminalView";
 
@@ -21,7 +22,8 @@ const sameValue = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === J
 
 export function useTerminals(shells: ShellInfo[]) {
   const [terms, setTerms] = useState<Record<string, ProjectTerms>>({});
-  const nextId = useRef(1);
+  // 编号按窗口分段,和别的窗口开的(包括搬过来的)不撞
+  const nextId = useRef(TERMINAL_ID_BASE + 1);
 
   const patch = useCallback((pid: string, fn: (t: ProjectTerms) => ProjectTerms) => {
     setTerms((prev) => {
@@ -120,7 +122,10 @@ export function useTerminals(shells: ShellInfo[]) {
     });
   }, []);
 
-  return { terms, open, toggleSplit, activate, close, update, focus, drop };
+  /** 收下从别的窗口搬过来的一整套终端(标签带 moved,挂上时接上原来的进程) */
+  const adopt = useCallback((pid: string, t: ProjectTerms) => setTerms((prev) => ({ ...prev, [pid]: t })), []);
+
+  return { terms, open, toggleSplit, activate, close, update, focus, drop, adopt };
 }
 
 export function slotOf(t: ProjectTerms, id: number, isActiveProject: boolean): Slot {

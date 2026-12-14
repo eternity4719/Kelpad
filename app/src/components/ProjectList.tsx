@@ -1,6 +1,6 @@
 // 侧栏上半:项目列表。点一下切过去,目录树、代码、终端整套跟着换;按住拖动可以排序
 import { useRef, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { AppWindow, Plus, X } from "lucide-react";
 import type { Project } from "../lib/state";
 import { t } from "../lib/i18n";
 
@@ -11,6 +11,10 @@ type Props = {
   onAdd: () => void;
   onRemove: (id: string) => void;
   onMove: (from: number, to: number) => void;
+  /** 右键项目:弹菜单(移到新窗口、从列表移除) */
+  onMenu: (id: string, x: number, y: number) => void;
+  /** 开一个新窗口(只有桌面版有) */
+  onNewWindow?: () => void;
   /** 项目里终端标签上 AI 标的状态(出错 > 完成 > 进行中),在项目名后面画个点 */
   marks?: Record<string, "running" | "done" | "error">;
 };
@@ -27,7 +31,7 @@ function avatarColor(name: string): string {
 /** 按下后移动超过这么多像素才算拖动,不然就是点击 */
 const DRAG_THRESHOLD = 4;
 
-export function ProjectList({ projects, activeId, onSelect, onAdd, onRemove, onMove, marks }: Props) {
+export function ProjectList({ projects, activeId, onSelect, onAdd, onRemove, onMove, onMenu, onNewWindow, marks }: Props) {
   // 拖动排序用指针事件自己做:Tauri 开了「拖文件进窗口」,Windows 上网页自带的拖放就不能用了
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
   const start = useRef<{ index: number; y: number; moved: boolean } | null>(null);
@@ -71,9 +75,16 @@ export function ProjectList({ projects, activeId, onSelect, onAdd, onRemove, onM
     <div className="projects">
       <div className="section-head">
         <span>{t("项目")}</span>
-        <button className="icon-btn" title={t("添加项目文件夹")} onClick={onAdd}>
-          <Plus size={15} />
-        </button>
+        <span className="section-actions">
+          {onNewWindow && (
+            <button className="icon-btn" title={t("新窗口(Ctrl+Shift+N);项目右键可以移到新窗口")} onClick={onNewWindow}>
+              <AppWindow size={14} />
+            </button>
+          )}
+          <button className="icon-btn" title={t("添加项目文件夹")} onClick={onAdd}>
+            <Plus size={15} />
+          </button>
+        </span>
       </div>
       <div className="project-items" ref={list}>
         {projects.map((p, i) => (
@@ -86,6 +97,10 @@ export function ProjectList({ projects, activeId, onSelect, onAdd, onRemove, onM
             onPointerDown={(e) => onPointerDown(e, i)}
             onPointerMove={onPointerMove}
             onPointerUp={(e) => onPointerUp(e, p.id)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              onMenu(p.id, e.clientX, e.clientY);
+            }}
           >
             <span className="avatar" style={{ background: avatarColor(p.name) }}>
               {p.name.slice(0, 1).toUpperCase()}
