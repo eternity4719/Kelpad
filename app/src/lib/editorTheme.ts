@@ -7,8 +7,8 @@ const v = (name: string) => `var(--${name})`;
 
 const theme = EditorView.theme({
   "&": { color: v("text"), backgroundColor: v("bg"), height: "100%" },
-  // 字号由设置决定(lib/appearance.ts 写这个变量)
-  ".cm-scroller": { fontFamily: "var(--font-code)", fontSize: "var(--code-size, 14px)", lineHeight: "1.6" },
+  // 字号、粗细由设置决定(lib/appearance.ts 写这两个变量)
+  ".cm-scroller": { fontFamily: "var(--font-code)", fontSize: "var(--code-size, 14px)", fontWeight: "var(--code-weight, 400)", lineHeight: "1.6" },
   ".cm-content": { caretColor: v("editor-cursor"), padding: "8px 0" },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: v("editor-cursor") },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection": {

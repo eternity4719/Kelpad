@@ -100,7 +100,7 @@ and everything you only glance at (code, diffs, commit details, search results) 
 - A single exe, no installer; uses the system WebView2 instead of bundling a browser
 - Remembers the window size, position and maximized state
 - 11 color themes, dark and light, picked with live preview just like in Zed
-- Separate font and size settings for the interface, code and terminal
+- Separate font, size and weight settings for the interface, code and terminal
 - Interface in English or Simplified Chinese, following the system language by default
 
 </td>

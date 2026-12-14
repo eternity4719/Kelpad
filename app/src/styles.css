@@ -30,6 +30,7 @@ body,
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 13px;
+  font-weight: var(--ui-weight, 400);
   user-select: none;
 }
 
@@ -1832,6 +1833,16 @@ kbd {
 .lang-seg button {
   padding: 6px 14px;
   font-size: 13px;
+}
+
+/* 设置里的粗细:和字号框一样高 */
+.weight-seg {
+  flex-shrink: 0;
+}
+
+.weight-seg button {
+  padding: 8px 9px;
+  font-size: 12px;
 }
 
 /* ---------- 远端仓库 ---------- */

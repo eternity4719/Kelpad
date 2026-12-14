@@ -51,6 +51,8 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
       // WebGL 渲染读不了 CSS 变量,字体字号直接给(来自设置)
       fontFamily: font.family,
       fontSize: font.size,
+      fontWeight: font.weight,
+      fontWeightBold: font.boldWeight,
       lineHeight: 1.15,
       cursorBlink: true,
       scrollback: 20000,
@@ -159,11 +161,13 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
     });
     observer.observe(host.current!);
 
-    // 设置里改了终端字体字号:换上、重排行列
+    // 设置里改了终端字体、字号、粗细:换上、重排行列
     const onAppearance = () => {
       const next = terminalFont();
       t.options.fontFamily = next.family;
       t.options.fontSize = next.size;
+      t.options.fontWeight = next.weight;
+      t.options.fontWeightBold = next.boldWeight;
       if (!host.current || host.current.offsetParent === null) return;
       f.fit();
       void ptyResize(id, t.cols, t.rows);

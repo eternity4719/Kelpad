@@ -37,6 +37,10 @@ pub struct Appearance {
     pub code_size: Option<f64>,
     pub term_font: Option<String>,
     pub term_size: Option<f64>,
+    /// 字重 100~900(400 常规、700 粗体),不填是常规
+    pub ui_weight: Option<u16>,
+    pub code_weight: Option<u16>,
+    pub term_weight: Option<u16>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Default)]

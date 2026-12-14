@@ -2,7 +2,7 @@
 // 改了立刻生效,停手半秒自动保存;Git 远端参数、自定义状态栏这些不常改的还是手写 settings.json,这里留个按钮用记事本打开
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, Copy, FileJson, Minus, Moon, Plus, RotateCcw, Sun } from "lucide-react";
-import { applyAppearance, DEFAULTS, EMPTY, LIMITS, listFonts, saveAppearance, type Appearance } from "../lib/appearance";
+import { applyAppearance, DEFAULTS, EMPTY, LIMITS, listFonts, saveAppearance, WEIGHTS, type Appearance } from "../lib/appearance";
 import { openSettings } from "../lib/api";
 import { FontPicker } from "./FontPicker";
 import { LANG_OPTIONS, t } from "../lib/i18n";
@@ -27,6 +27,7 @@ type Row = {
   hint: string;
   fontKey: "uiFont" | "codeFont" | "termFont";
   sizeKey: "uiSize" | "codeSize" | "termSize";
+  weightKey: "uiWeight" | "codeWeight" | "termWeight";
   defaultFont: string;
   defaultSize: number;
   limits: readonly [number, number];
@@ -34,9 +35,9 @@ type Row = {
 };
 
 const ROWS: Row[] = [
-  { label: "界面文字", hint: "按钮、目录树、标签页、弹窗里的字。字号会把整个界面一起放大缩小", fontKey: "uiFont", sizeKey: "uiSize", defaultFont: "Segoe UI", defaultSize: DEFAULTS.uiSize, limits: LIMITS.ui, mono: false },
-  { label: "代码窗", hint: "看代码、看 diff 时的字", fontKey: "codeFont", sizeKey: "codeSize", defaultFont: "Cascadia Mono", defaultSize: DEFAULTS.codeSize, limits: LIMITS.code, mono: true },
-  { label: "终端", hint: "终端里的字。建议用等宽字体,不然字会对不齐", fontKey: "termFont", sizeKey: "termSize", defaultFont: "Cascadia Mono", defaultSize: DEFAULTS.termSize, limits: LIMITS.term, mono: true },
+  { label: "界面文字", hint: "按钮、目录树、标签页、弹窗里的字。字号会把整个界面一起放大缩小", fontKey: "uiFont", sizeKey: "uiSize", weightKey: "uiWeight", defaultFont: "Segoe UI", defaultSize: DEFAULTS.uiSize, limits: LIMITS.ui, mono: false },
+  { label: "代码窗", hint: "看代码、看 diff 时的字", fontKey: "codeFont", sizeKey: "codeSize", weightKey: "codeWeight", defaultFont: "Cascadia Mono", defaultSize: DEFAULTS.codeSize, limits: LIMITS.code, mono: true },
+  { label: "终端", hint: "终端里的字。建议用等宽字体,不然字会对不齐", fontKey: "termFont", sizeKey: "termSize", weightKey: "termWeight", defaultFont: "Cascadia Mono", defaultSize: DEFAULTS.termSize, limits: LIMITS.term, mono: true },
 ];
 
 const SAMPLE = "Kelpad 预览 0123456789 {}[]()=> 中文字形"; // i18n-ignore 中英混排看字体效果,不翻
@@ -147,11 +148,12 @@ export function SettingsModal({ initial, onChange, onError, onPickTheme, onClose
           </button>
         </div>
         <p className="dim small settings-tip">
-          {t("三处分开设:界面上的文字、代码窗、终端。左边选字体(可以从本机装的字体里挑,也可以直接输入名字,没装的会退回默认),右边调字号。")}
+          {t("三处分开设:界面上的文字、代码窗、终端。左边选字体(可以从本机装的字体里挑,也可以直接输入名字,没装的会退回默认),右边调字号和粗细。")}
         </p>
         {ROWS.map((row) => {
           const font = a[row.fontKey];
           const size = a[row.sizeKey] ?? row.defaultSize;
+          const weight = a[row.weightKey] ?? DEFAULTS.weight;
           return (
             <div key={row.label} className="setting-row">
               <div className="setting-label">
@@ -182,11 +184,24 @@ export function SettingsModal({ initial, onChange, onError, onPickTheme, onClose
                     <Plus size={14} />
                   </button>
                 </div>
+                <span className="control-label">{t("粗细")}</span>
+                <span className="seg weight-seg">
+                  {WEIGHTS.map((w) => (
+                    <button
+                      key={w.value}
+                      className={weight === w.value ? "on" : ""}
+                      onClick={() => update({ ...a, [row.weightKey]: w.value === DEFAULTS.weight ? null : w.value })}
+                    >
+                      {t(w.label)}
+                    </button>
+                  ))}
+                </span>
               </div>
               <div
                 className="font-preview"
                 style={{
                   fontFamily: font ? `"${font}", ${row.mono ? "monospace" : "sans-serif"}` : row.mono ? "var(--font-code)" : "var(--font-ui)",
+                  fontWeight: weight,
                   // 整页按界面字号缩放过,预览要除回去,才和实际看到的一样大
                   fontSize: `${size / ((a.uiSize ?? DEFAULTS.uiSize) / DEFAULTS.uiSize)}px`,
                 }}

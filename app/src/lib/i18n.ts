@@ -156,10 +156,15 @@ const EN: Record<string, string> = {
   "没有匹配的主题": "No matching themes",
   "字体和字号": "Fonts and sizes",
   "恢复默认字体字号": "Reset fonts and sizes",
-  "三处分开设:界面上的文字、代码窗、终端。左边选字体(可以从本机装的字体里挑,也可以直接输入名字,没装的会退回默认),右边调字号。":
-    "Set separately for interface text, the code popup and the terminal. Pick a font on the left (an installed one or any name you type; missing fonts fall back to the default) and the size on the right.",
+  "三处分开设:界面上的文字、代码窗、终端。左边选字体(可以从本机装的字体里挑,也可以直接输入名字,没装的会退回默认),右边调字号和粗细。":
+    "Set separately for interface text, the code popup and the terminal. Pick a font on the left (an installed one or any name you type; missing fonts fall back to the default), then the size and weight on the right.",
   "字体": "Font",
   "字号": "Size",
+  "粗细": "Weight",
+  "常规": "Regular",
+  "中等": "Medium",
+  "半粗": "Semibold",
+  "粗体": "Bold",
   "其他": "Other",
   "AI 接入(MCP)": "AI access (MCP)",
   "让 Claude Code 操作 Kelpad": "Let Claude Code drive Kelpad",
