@@ -11,7 +11,7 @@
   --accent: #34d399;
   --accent-soft: rgba(52, 211, 153, 0.14);
   --danger: #f07178;
-  --font-ui: "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-ui: "JetBrains Mono", "JetBrains Mono Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, "Microsoft YaHei", "PingFang SC", sans-serif;
   --font-code: "JetBrains Mono", "JetBrains Mono Variable", Consolas, "Microsoft YaHei", monospace;
   color-scheme: dark;
 }

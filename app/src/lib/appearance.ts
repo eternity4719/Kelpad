@@ -39,7 +39,8 @@ export const WEIGHTS = [
 export const LIMITS = { ui: [10, 22], code: [9, 32], term: [9, 32] } as const;
 
 /** 首选字体后面接的兜底:中文落到雅黑 */
-const UI_STACK = `"Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`;
+// 界面也默认 JetBrains Mono(和代码、终端一套),中文同样落到雅黑 / 苹方
+const UI_STACK = `"JetBrains Mono", "JetBrains Mono Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, "Microsoft YaHei", "PingFang SC", sans-serif`;
 // 代码和终端默认 JetBrains Mono:本机装了用本机的(静态字重、带像素对齐),没装用打包进来的可变字重版(OFL,只有拉丁等西文);
 // 它不含中文,中文落到雅黑 / 苹方上。别换成自带中文的等宽字体当默认:那类字体的中文没做小字号像素对齐,13~16px 下发糊
 const CODE_STACK = `"JetBrains Mono", "JetBrains Mono Variable", Consolas, "SF Mono", Menlo, "Microsoft YaHei", "PingFang SC", monospace`;

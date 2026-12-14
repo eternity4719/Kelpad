@@ -35,7 +35,7 @@ type Row = {
 };
 
 const ROWS: Row[] = [
-  { label: "界面文字", hint: "按钮、目录树、标签页、弹窗里的字。字号会把整个界面一起放大缩小", fontKey: "uiFont", sizeKey: "uiSize", weightKey: "uiWeight", defaultFont: "Segoe UI", defaultSize: DEFAULTS.uiSize, limits: LIMITS.ui, mono: false },
+  { label: "界面文字", hint: "按钮、目录树、标签页、弹窗里的字。字号会把整个界面一起放大缩小", fontKey: "uiFont", sizeKey: "uiSize", weightKey: "uiWeight", defaultFont: "JetBrains Mono", defaultSize: DEFAULTS.uiSize, limits: LIMITS.ui, mono: false },
   { label: "代码窗", hint: "看代码、看 diff 时的字", fontKey: "codeFont", sizeKey: "codeSize", weightKey: "codeWeight", defaultFont: "JetBrains Mono", defaultSize: DEFAULTS.codeSize, limits: LIMITS.code, mono: true },
   { label: "终端", hint: "终端里的字。建议用等宽字体,不然字会对不齐", fontKey: "termFont", sizeKey: "termSize", weightKey: "termWeight", defaultFont: "JetBrains Mono", defaultSize: DEFAULTS.termSize, limits: LIMITS.term, mono: true },
 ];

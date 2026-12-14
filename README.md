@@ -238,7 +238,7 @@ macOS 版把下面的 <kbd>Ctrl</kbd> 都换成 <kbd>Cmd</kbd>,<kbd>Ctrl</kbd> �
 状态栏最右边的齿轮(或 <kbd>Ctrl</kbd>+<kbd>,</kbd>)打开设置:**配色主题**、**界面语言(简体中文 / English / 跟随系统)**,
 以及**界面文字、代码窗、终端三处的字体、字号和粗细**,
 字体框会提示本机装了的字体,改了立刻生效、自动保存。界面字号会把整个界面一起放大缩小,不会挤。
-代码窗和终端默认用自带的 JetBrains Mono,中文落到微软雅黑(Mac 上是苹方);终端字边默认灰度抗锯齿,设置里能换回 ClearType 彩色。
+界面、代码窗、终端默认都用自带的 JetBrains Mono,中文落到微软雅黑(Mac 上是苹方);终端字边默认灰度抗锯齿,设置里能换回 ClearType 彩色。
 换字体时别选自带中文的等宽字体(Maple Mono CN、更纱黑体这类):它们的中文在小字号下没对齐像素,看着发糊。
 
 主题和 Zed 一样挑:<kbd>Ctrl</kbd>+<kbd>K</kbd> 再按 <kbd>Ctrl</kbd>+<kbd>T</kbd>(或设置里点主题),上下键挑到哪个整个界面就先换成哪个,
@@ -326,4 +326,4 @@ Docker 镜像 `ghcr.io/eternity4719/kelpad`)、打标签、发布 Release,
 
 桌面版自带的 `conpty.dll`、`OpenConsole.exe` 来自微软的 [Windows Terminal](https://github.com/microsoft/terminal)(MIT),
 见 [app/src-tauri/conpty](app/src-tauri/conpty)。
-代码窗和终端的默认字体 [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)(SIL OFL 1.1)打包在界面里。
+默认字体 [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)(SIL OFL 1.1)打包在界面里。

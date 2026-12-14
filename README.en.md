@@ -241,7 +241,7 @@ The web version uses <kbd>Ctrl</kbd> in every browser, Mac included: <kbd>Cmd</k
 
 The gear at the right end of the status bar (or <kbd>Ctrl</kbd>+<kbd>,</kbd>) opens Settings: **color theme**, **interface language (English / Simplified Chinese / follow system)**
 and **fonts and sizes for interface text, the code popup and the terminal**. The font box suggests installed fonts; changes apply immediately and are saved automatically.
-Code and terminal default to the bundled JetBrains Mono; the terminal uses grayscale text smoothing by default (switch back to ClearType in Settings).
+The interface, code and terminal all default to the bundled JetBrains Mono; the terminal uses grayscale text smoothing by default (switch back to ClearType in Settings).
 The interface size scales the whole interface, so nothing gets cramped.
 
 Themes are picked the way Zed does it: <kbd>Ctrl</kbd>+<kbd>K</kbd> then <kbd>Ctrl</kbd>+<kbd>T</kbd> (or click the theme in Settings), move with the arrow keys
@@ -334,4 +334,4 @@ with notes from `.github/release-notes/v<version>.md`. Every download is built b
 
 The desktop version bundles `conpty.dll` and `OpenConsole.exe` from Microsoft's [Windows Terminal](https://github.com/microsoft/terminal) (MIT);
 see [app/src-tauri/conpty](app/src-tauri/conpty).
-The default code and terminal font, [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL OFL 1.1), is bundled with the interface.
+The default font, [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL OFL 1.1), is bundled with the interface.
