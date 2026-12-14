@@ -17,6 +17,9 @@ pub struct Settings {
     pub mcp_port: Option<u16>,
     /// 自定义状态栏:定时跑一条命令,第一行输出显示在状态栏(见 statusline.rs)
     pub status_line: Option<crate::statusline::StatusLine>,
+    /// 自己加的配色主题(格式见界面 lib/themes.ts 的 customTheme)。原样交给界面,写错的那条界面自己跳过;
+    /// 不是数组也不影响别的设置
+    pub themes: serde_json::Value,
 }
 
 pub const DEFAULT_MCP_PORT: u16 = 7717;

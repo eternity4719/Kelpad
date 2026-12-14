@@ -1,7 +1,8 @@
 // 配色主题。每个主题只给一组基础色板,界面(CSS 变量)、代码高亮、终端(xterm 的 16 色)、diff 的颜色都从它推出来;
 // 个别主题的高亮习惯和 One Dark 那套不一样(Ayu 关键字是橙色),用 syntax 覆盖。
-// 色值取自各主题公开的调色板。切主题 = 改一遍 :root 上的变量 + 发事件让终端换色,不用重建编辑器
+// 色值取自各主题公开的调色板。settings.json 的 themes 里还能自己加(见 customTheme)。切主题 = 改一遍 :root 上的变量 + 发事件让终端换色,不用重建编辑器
 import type { ITheme } from "@xterm/xterm";
+import { call } from "./ipc";
 
 type Palette = {
   dark: boolean;
@@ -59,6 +60,23 @@ export const THEMES: Theme[] = [
       comment: "#6b7382", selection: "#2b4a45",
     },
     syntax: { prop: "#e6b673", attr: "#c3a6ff", op: "#89ddff", constant: "#ff9d7a", meta: "#82aaff" },
+  },
+  {
+    // JetBrains IDE 2025.3 起的新默认主题(界面 ManyIslandsDark.theme.json + 编辑器 IslandSchemeDark.xml 里的色值)
+    id: "islands-dark",
+    name: "Islands Dark",
+    dark: true,
+    palette: {
+      dark: true,
+      bg: "#191a1c", side: "#212326", hover: "#26282c", active: "#33353b", elev: "#26282c", border: "#2b2d30",
+      fg: "#bcbec4", dim: "#8b8e94", faint: "#73767c", strong: "#dfe1e5", accent: "#548af7",
+      red: "#f57e84", green: "#6aab73", yellow: "#d5b778", blue: "#56a8f5", magenta: "#c77dbb", cyan: "#2aacb8", orange: "#cf8e6d",
+      comment: "#7a7e85", selection: "#214283",
+    },
+    syntax: {
+      keyword: "#cf8e6d", string: "#6aab73", number: "#2aacb8", func: "#56a8f5", type: "#bcbec4", prop: "#c77dbb",
+      tag: "#d5b778", attr: "#bababa", op: "#bcbec4", constant: "#c77dbb", meta: "#b3ae60",
+    },
   },
   {
     id: "one-dark",
@@ -192,7 +210,57 @@ export const THEMES: Theme[] = [
 
 export const DEFAULT_THEME = "kelpad-dark";
 
-export const themeById = (id: string | null | undefined) => THEMES.find((t) => t.id === id) ?? THEMES[0];
+/** settings.json 的 themes 里自己加的,排在自带的后面 */
+let custom: Theme[] = [];
+
+export const allThemes = () => [...THEMES, ...custom];
+
+export const themeById = (id: string | null | undefined) => allThemes().find((t) => t.id === id) ?? THEMES[0];
+
+const isColor = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v);
+
+/** 只留写对了的颜色(#rrggbb),写错的键当没写,用底子的 */
+function colors<T extends object>(raw: unknown, keys: readonly string[]): Partial<T> {
+  if (!raw || typeof raw !== "object") return {};
+  const src = raw as Record<string, unknown>;
+  return Object.fromEntries(keys.filter((k) => isColor(src[k])).map((k) => [k, src[k]])) as Partial<T>;
+}
+
+const PALETTE_KEYS = ["bg", "side", "hover", "active", "elev", "border", "fg", "dim", "faint", "strong", "accent",
+  "red", "green", "yellow", "blue", "magenta", "cyan", "orange", "comment", "selection"] as const;
+const SYNTAX_KEYS = ["keyword", "string", "number", "comment", "func", "type", "prop", "tag", "attr", "op", "constant", "meta"] as const;
+
+/**
+ * settings.json 里的一条自定义主题:
+ * { "id": "my-theme", "name": "我的主题", "base": "islands-dark", "palette": { "accent": "#ff9900" }, "syntax": { "keyword": "#cc7832" } }
+ * 以 base(自带或前面定义的主题,不写就是 Kelpad Dark)为底,palette / syntax 里写了哪个颜色换哪个;没有 id 的跳过
+ */
+function customTheme(raw: unknown, known: Theme[]): Theme | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.id !== "string" || !r.id.trim()) return null;
+  const base = known.find((t) => t.id === r.base) ?? THEMES[0];
+  const dark = typeof r.dark === "boolean" ? r.dark : base.dark;
+  return {
+    id: r.id,
+    name: typeof r.name === "string" && r.name.trim() ? r.name : r.id,
+    dark,
+    palette: { ...base.palette, ...colors<Palette>(r.palette, PALETTE_KEYS), dark },
+    syntax: { ...base.syntax, ...colors<Syntax>(r.syntax, SYNTAX_KEYS) },
+  };
+}
+
+/** 从 settings.json 重读自定义主题(启动时、打开主题选择时),id 和自带的重名就跳过 */
+export async function loadCustomThemes() {
+  const raw = await call<unknown>("custom_themes").catch(() => null);
+  const list: Theme[] = [];
+  for (const item of Array.isArray(raw) ? raw : []) {
+    const known = [...THEMES, ...list];
+    const th = customTheme(item, known);
+    if (th && !known.some((k) => k.id === th.id)) list.push(th);
+  }
+  custom = list;
+}
 
 const mix = (color: string, pct: number, base = "transparent") => `color-mix(in srgb, ${color} ${pct}%, ${base})`;
 

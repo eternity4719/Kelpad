@@ -12,6 +12,7 @@ import { ContextMenu } from "./components/ContextMenu";
 import { absPath, gitDiscard, gitStage, gitUnstage, type Change } from "./lib/git";
 import { emptyView, persistSoon, readPersisted, type Persisted, type ProjectView } from "./lib/state";
 import { applyAppearance, EMPTY as EMPTY_APPEARANCE, loadAppearance, saveAppearance, type Appearance } from "./lib/appearance";
+import { loadCustomThemes } from "./lib/themes";
 import { ThemePicker } from "./components/ThemePicker";
 import { useMcp } from "./hooks/useMcp";
 import { useStatusLine } from "./hooks/useStatusLine";
@@ -76,7 +77,8 @@ export function App() {
   useEffect(() => {
     void readPersisted().then(setSt);
     void listShells().then(setShells);
-    void loadAppearance().then((a) => {
+    // 自定义主题先读进来,设置里选的可能就是它
+    void Promise.all([loadAppearance(), loadCustomThemes()]).then(([a]) => {
       applyAppearance(a);
       setAppearance(a);
     });

@@ -99,7 +99,7 @@ Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主�
 **🍃 轻**
 - 一个 exe,免安装;用系统自带的 WebView2,不打包浏览器内核
 - 记住窗口大小、位置和是否最大化
-- 11 套配色主题(深色、浅色都有),和 Zed 一样上下键挑、实时预览
+- 12 套配色主题(深色、浅色都有,含 JetBrains 的 Islands Dark),和 Zed 一样上下键挑、实时预览;还能在 settings.json 里自己加
 - 界面、代码、终端的字体字号各自能调
 - 界面支持简体中文和 English,默认跟随系统,设置里随时切换
 
@@ -240,8 +240,8 @@ macOS 版把下面的 <kbd>Ctrl</kbd> 都换成 <kbd>Cmd</kbd>,<kbd>Ctrl</kbd> �
 字体框会提示本机装了的字体,改了立刻生效、自动保存。界面字号会把整个界面一起放大缩小,不会挤。
 
 主题和 Zed 一样挑:<kbd>Ctrl</kbd>+<kbd>K</kbd> 再按 <kbd>Ctrl</kbd>+<kbd>T</kbd>(或设置里点主题),上下键挑到哪个整个界面就先换成哪个,
-回车定下来,<kbd>Esc</kbd> 换回原来的。自带 Kelpad Dark、One Dark / Light、Ayu Dark / Light、Gruvbox Dark / Light、
-Solarized Dark / Light、Rosé Pine / Dawn,界面、代码高亮、终端颜色一起换。
+回车定下来,<kbd>Esc</kbd> 换回原来的。自带 Kelpad Dark、Islands Dark(JetBrains IDE 的新默认主题)、One Dark / Light、Ayu Dark / Light、Gruvbox Dark / Light、
+Solarized Dark / Light、Rosé Pine / Dawn,界面、代码高亮、终端颜色一起换。也能在 `settings.json` 里自己加(见下面)。
 
 **文件打开方式**:默认弹窗(看完 <kbd>Esc</kbd> 回到终端);也可以选「和终端同一排标签」,打开的文件排在终端标签后面,
 点哪个中间显示哪个,<kbd>Ctrl</kbd>+<kbd>W</kbd> 关当前文件。
@@ -256,7 +256,15 @@ Solarized Dark / Light、Rosé Pine / Dawn,界面、代码高亮、终端颜色�
   ],
   // 自定义状态栏(和 Claude Code 的 statusLine 一样):每隔几秒在当前项目目录跑这条命令,
   // 输出的第一行显示在底部状态栏,可以带颜色(ANSI 转义码);标准输入给 {"project": {"name", "path"}, "file": 当前文件}
-  "statusLine": { "command": "node D:/tools/kelpad-status.js", "intervalSeconds": 5 }
+  "statusLine": { "command": "node D:/tools/kelpad-status.js", "intervalSeconds": 5 },
+  // 自己加的主题:以 base(自带主题的 id,如 kelpad-dark、islands-dark、one-light)为底,写了哪个颜色换哪个,颜色写 #rrggbb。
+  // 界面:bg 终端和代码底色、side 侧栏、hover / active 悬停和选中、elev 弹窗、border 边框、fg / dim / faint / strong 文字、accent 主题色、selection 选中文字;
+  // red green yellow blue magenta cyan orange comment 既是终端的 16 色,也是代码高亮的默认来源;
+  // syntax 单独改高亮:keyword string number comment func type prop tag attr op constant meta。
+  // 保存后重新打开主题选择(Ctrl+K Ctrl+T)就有
+  "themes": [
+    { "id": "my-dark", "name": "My Dark", "base": "islands-dark", "palette": { "accent": "#ff9900" }, "syntax": { "keyword": "#cc7832" } }
+  ]
 }
 ```
 

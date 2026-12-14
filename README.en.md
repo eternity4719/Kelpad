@@ -99,7 +99,7 @@ and everything you only glance at (code, diffs, commit details, search results) 
 **🍃 Lightweight**
 - A single exe, no installer; uses the system WebView2 instead of bundling a browser
 - Remembers the window size, position and maximized state
-- 11 color themes, dark and light, picked with live preview just like in Zed
+- 12 color themes, dark and light (including JetBrains' Islands Dark), picked with live preview just like in Zed; add your own in settings.json
 - Separate font, size and weight settings for the interface, code and terminal
 - Interface in English or Simplified Chinese, following the system language by default
 
@@ -244,8 +244,9 @@ and **fonts and sizes for interface text, the code popup and the terminal**. The
 The interface size scales the whole interface, so nothing gets cramped.
 
 Themes are picked the way Zed does it: <kbd>Ctrl</kbd>+<kbd>K</kbd> then <kbd>Ctrl</kbd>+<kbd>T</kbd> (or click the theme in Settings), move with the arrow keys
-and the whole interface previews each theme, <kbd>Enter</kbd> applies it and <kbd>Esc</kbd> goes back. Built in: Kelpad Dark, One Dark / Light, Ayu Dark / Light,
+and the whole interface previews each theme, <kbd>Enter</kbd> applies it and <kbd>Esc</kbd> goes back. Built in: Kelpad Dark, Islands Dark (the new default of JetBrains IDEs), One Dark / Light, Ayu Dark / Light,
 Gruvbox Dark / Light, Solarized Dark / Light and Rosé Pine / Dawn; the interface, syntax highlighting and terminal colors all change together.
+You can add your own in `settings.json` (see below).
 
 **How files open**: in a popup by default (<kbd>Esc</kbd> takes you back to the terminal), or "Tabs next to terminals": open files sit after
 the terminal tabs, the center shows whichever you click, and <kbd>Ctrl</kbd>+<kbd>W</kbd> closes the current file.
@@ -261,7 +262,15 @@ Things you rarely change go in `settings.json` (Settings has a button that opens
   ],
   // Custom status line (like Claude Code's statusLine): run this command in the current project every few seconds and show
   // the first line of its output in the status bar, ANSI colors included; stdin gets {"project": {"name", "path"}, "file": current file}
-  "statusLine": { "command": "node D:/tools/kelpad-status.js", "intervalSeconds": 5 }
+  "statusLine": { "command": "node D:/tools/kelpad-status.js", "intervalSeconds": 5 },
+  // Your own themes: start from "base" (a built-in theme id such as kelpad-dark, islands-dark, one-light) and override any color, written as #rrggbb.
+  // Interface: bg (terminal and code background), side (sidebars), hover / active, elev (popups), border, fg / dim / faint / strong (text),
+  // accent, selection; red green yellow blue magenta cyan orange comment are both the terminal's 16 colors and the default syntax colors;
+  // "syntax" overrides highlighting: keyword string number comment func type prop tag attr op constant meta.
+  // Save, then reopen the theme picker (Ctrl+K Ctrl+T)
+  "themes": [
+    { "id": "my-dark", "name": "My Dark", "base": "islands-dark", "palette": { "accent": "#ff9900" }, "syntax": { "keyword": "#cc7832" } }
+  ]
 }
 ```
 

@@ -62,6 +62,7 @@ impl Core {
             "list_shells" => ok(crate::pty::list_shells()),
 
             "get_appearance" => ok(settings::get_appearance(dir)),
+            "custom_themes" => ok(settings::load(dir).themes),
             "save_appearance" => ok(settings::save_appearance(dir, a.get("appearance")?)?),
             "list_fonts" => ok(settings::list_fonts()),
             "set_language" => ok(i18n::set_language(&a.s("lang")?)),

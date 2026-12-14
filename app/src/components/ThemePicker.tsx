@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Moon, Sun } from "lucide-react";
 import { Modal } from "./Modal";
-import { applyTheme, THEMES, themeById } from "../lib/themes";
+import { allThemes, applyTheme, loadCustomThemes, themeById } from "../lib/themes";
 import { t } from "../lib/i18n";
 import { moveSelection, useScrollToSelected } from "../hooks/ui";
 import type { Theme } from "../lib/themes";
@@ -18,15 +18,21 @@ type Props = {
 
 export function ThemePicker({ current, onPick, onClose }: Props) {
   const [query, setQuery] = useState("");
-  const [sel, setSel] = useState(() => Math.max(0, THEMES.indexOf(themeById(current))));
+  const [themes, setThemes] = useState(allThemes);
+  const [sel, setSel] = useState(() => Math.max(0, themes.indexOf(themeById(current))));
   const list = useRef<HTMLDivElement>(null);
   /** 回车选定后关掉时别再恢复成原来的 */
   const picked = useRef(false);
 
+  // 打开时重读 settings.json 里自己加的主题:改完不用重启,再打开一次就有
+  useEffect(() => {
+    void loadCustomThemes().then(() => setThemes(allThemes()));
+  }, []);
+
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? THEMES.filter((th) => th.name.toLowerCase().includes(q)) : THEMES;
-  }, [query]);
+    return q ? themes.filter((th) => th.name.toLowerCase().includes(q)) : themes;
+  }, [query, themes]);
 
   // 挑到哪个先换成哪个看效果
   const hovered = results[sel];
