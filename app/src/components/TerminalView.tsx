@@ -53,6 +53,9 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
       fontSize: font.size,
       fontWeight: font.weight,
       fontWeightBold: font.boldWeight,
+      // WebGL 渲染先把字画进一张画布:不透明的画布浏览器用 ClearType 彩色抗锯齿(字边带红蓝,看着锐、亮),
+      // 透明的只能用灰度抗锯齿(和 JetBrains IDE 一样柔)。底色照样是主题的实色,开了也不会透出后面的东西
+      allowTransparency: font.grayscale,
       lineHeight: 1.15,
       cursorBlink: true,
       scrollback: 20000,
@@ -168,6 +171,7 @@ export function TerminalView({ id, shell, cwd, slot, onExit, onTitle, onFocus }:
       t.options.fontSize = next.size;
       t.options.fontWeight = next.weight;
       t.options.fontWeightBold = next.boldWeight;
+      t.options.allowTransparency = next.grayscale;
       if (!host.current || host.current.offsetParent === null) return;
       f.fit();
       void ptyResize(id, t.cols, t.rows);

@@ -22,6 +22,8 @@ export type Appearance = {
   uiWeight: number | null;
   codeWeight: number | null;
   termWeight: number | null;
+  /** 终端灰度抗锯齿,null 是 ClearType 彩色抗锯齿 */
+  termGrayscale: boolean | null;
 };
 
 export const DEFAULTS = { uiSize: 13, codeSize: 14, termSize: 14, weight: 400 };
@@ -38,7 +40,7 @@ export const LIMITS = { ui: [10, 22], code: [9, 32], term: [9, 32] } as const;
 const UI_STACK = `"Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`;
 const CODE_STACK = `"Cascadia Mono", Consolas, "SF Mono", Menlo, "Microsoft YaHei", "PingFang SC", monospace`;
 
-export const EMPTY: Appearance = { language: null, theme: null, codeLayout: null, uiFont: null, uiSize: null, codeFont: null, codeSize: null, termFont: null, termSize: null, uiWeight: null, codeWeight: null, termWeight: null };
+export const EMPTY: Appearance = { language: null, theme: null, codeLayout: null, uiFont: null, uiSize: null, codeFont: null, codeSize: null, termFont: null, termSize: null, uiWeight: null, codeWeight: null, termWeight: null, termGrayscale: null };
 
 const stack = (font: string | null, fallback: string) => (font?.trim() ? `"${font.trim().replace(/"/g, "")}", ${fallback}` : fallback);
 
@@ -47,7 +49,7 @@ let current: Appearance = EMPTY;
 const zoomOf = (a: Appearance) => (a.uiSize ?? DEFAULTS.uiSize) / DEFAULTS.uiSize;
 
 /** 终端用的字体、字号、粗细(xterm 用 Canvas 画字,读不了 CSS 变量,要直接给) */
-export function terminalFont(): { family: string; size: number; weight: number; boldWeight: number } {
+export function terminalFont(): { family: string; size: number; weight: number; boldWeight: number; grayscale: boolean } {
   const weight = current.termWeight ?? DEFAULTS.weight;
   return {
     family: stack(current.termFont, CODE_STACK),
@@ -55,6 +57,7 @@ export function terminalFont(): { family: string; size: number; weight: number; 
     weight,
     // 程序要的粗体再粗三档,常规是 400 时就是 700
     boldWeight: Math.min(900, weight + 300),
+    grayscale: current.termGrayscale === true,
   };
 }
 

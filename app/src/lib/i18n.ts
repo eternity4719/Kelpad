@@ -165,6 +165,11 @@ const EN: Record<string, string> = {
   "中等": "Medium",
   "半粗": "Semibold",
   "粗体": "Bold",
+  "终端字边": "Terminal text smoothing",
+  "彩色:ClearType,字锐、偏亮;灰度:和 JetBrains IDE 一样柔":
+    "Color: ClearType, sharper and brighter. Grayscale: softer, like JetBrains IDEs",
+  "灰度": "Grayscale",
+  "彩色": "Color",
   "其他": "Other",
   "AI 接入(MCP)": "AI access (MCP)",
   "让 Claude Code 操作 Kelpad": "Let Claude Code drive Kelpad",

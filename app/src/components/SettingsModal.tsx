@@ -211,6 +211,23 @@ export function SettingsModal({ initial, onChange, onError, onPickTheme, onClose
             </div>
           );
         })}
+        <div className="setting-line">
+          <div className="setting-label">
+            <b>{t("终端字边")}</b>
+            <span className="dim small">{t("彩色:ClearType,字锐、偏亮;灰度:和 JetBrains IDE 一样柔")}</span>
+          </div>
+          <span className="seg lang-seg">
+            {([false, true] as const).map((gray) => (
+              <button
+                key={String(gray)}
+                className={(a.termGrayscale === true) === gray ? "on" : ""}
+                onClick={() => update({ ...a, termGrayscale: gray ? true : null })}
+              >
+                {gray ? t("灰度") : t("彩色")}
+              </button>
+            ))}
+          </span>
+        </div>
 
         <h3 className="settings-section">{t("AI 接入(MCP)")}</h3>
         <div className="setting-line">
