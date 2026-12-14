@@ -36,8 +36,8 @@ type Row = {
 
 const ROWS: Row[] = [
   { label: "界面文字", hint: "按钮、目录树、标签页、弹窗里的字。字号会把整个界面一起放大缩小", fontKey: "uiFont", sizeKey: "uiSize", weightKey: "uiWeight", defaultFont: "Segoe UI", defaultSize: DEFAULTS.uiSize, limits: LIMITS.ui, mono: false },
-  { label: "代码窗", hint: "看代码、看 diff 时的字", fontKey: "codeFont", sizeKey: "codeSize", weightKey: "codeWeight", defaultFont: "Cascadia Mono", defaultSize: DEFAULTS.codeSize, limits: LIMITS.code, mono: true },
-  { label: "终端", hint: "终端里的字。建议用等宽字体,不然字会对不齐", fontKey: "termFont", sizeKey: "termSize", weightKey: "termWeight", defaultFont: "Cascadia Mono", defaultSize: DEFAULTS.termSize, limits: LIMITS.term, mono: true },
+  { label: "代码窗", hint: "看代码、看 diff 时的字", fontKey: "codeFont", sizeKey: "codeSize", weightKey: "codeWeight", defaultFont: "JetBrains Mono", defaultSize: DEFAULTS.codeSize, limits: LIMITS.code, mono: true },
+  { label: "终端", hint: "终端里的字。建议用等宽字体,不然字会对不齐", fontKey: "termFont", sizeKey: "termSize", weightKey: "termWeight", defaultFont: "JetBrains Mono", defaultSize: DEFAULTS.termSize, limits: LIMITS.term, mono: true },
 ];
 
 const SAMPLE = "Kelpad 预览 0123456789 {}[]()=> 中文字形"; // i18n-ignore 中英混排看字体效果,不翻
@@ -217,11 +217,11 @@ export function SettingsModal({ initial, onChange, onError, onPickTheme, onClose
             <span className="dim small">{t("彩色:ClearType,字锐、偏亮;灰度:和 JetBrains IDE 一样柔")}</span>
           </div>
           <span className="seg lang-seg">
-            {([false, true] as const).map((gray) => (
+            {([true, false] as const).map((gray) => (
               <button
                 key={String(gray)}
-                className={(a.termGrayscale === true) === gray ? "on" : ""}
-                onClick={() => update({ ...a, termGrayscale: gray ? true : null })}
+                className={(a.termGrayscale !== false) === gray ? "on" : ""}
+                onClick={() => update({ ...a, termGrayscale: gray ? null : false })}
               >
                 {gray ? t("灰度") : t("彩色")}
               </button>

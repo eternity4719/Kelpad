@@ -144,6 +144,8 @@ Docker 镜像 `Dockerfile`(node:22-bookworm-slim 底子,带 git/ssh;程序在 Ac
 - **用户报「中文模糊、粗细不一」先查终端字体自带不带中文**(2026-12-14):Maple Mono NF CN 这类带中文的等宽字体,中文字形没做小字号的像素对齐,
   13~16px 下笔画压在半个像素上,怎么调粗细、抗锯齿都糊。换成不带中文的(JetBrains Mono、Consolas),中文落到微软雅黑上就清楚了;
   IDEA 看着清楚就是这个原因(默认 JetBrains Mono,中文走雅黑)。用户本机的 JetBrains Mono 是从 IDEA 的 `jbr/lib/fonts` 装到用户字体里的。
+  所以代码和终端默认字体是 JetBrains Mono(`@fontsource-variable/jetbrains-mono` 打包进界面,本机装了的优先),终端默认灰度抗锯齿;
+  xterm 建的时候就量字宽,App 等 `webFontsReady()` 再放出界面状态建终端。
 - 不要 React StrictMode:开发模式会把终端组件挂两次,起两个 shell。
 - ConPTY 在程序退出后读端不结束,要在等待线程里把伪终端关掉(`pty.rs` 里 wait 之后 remove)。
 - 用模拟按键(SendKeys)测终端会被中文输入法改写(空格被吃、单词被联想),测输入走剪贴板粘贴。

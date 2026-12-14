@@ -1,6 +1,8 @@
 // 字体、字号、主题、语言:存在 settings.json 的 appearance,改了立刻生效。
 // 界面字号用整页缩放(所有按钮、间距一起放大,不会挤);代码和终端的字号再除以缩放倍数,保持设的就是看到的
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import "@fontsource-variable/jetbrains-mono/wght.css";
+import "@fontsource-variable/jetbrains-mono/wght-italic.css";
 import { setLanguage } from "./i18n";
 import { applyTheme } from "./themes";
 import { call, IS_TAURI } from "./ipc";
@@ -22,7 +24,7 @@ export type Appearance = {
   uiWeight: number | null;
   codeWeight: number | null;
   termWeight: number | null;
-  /** 终端灰度抗锯齿,null 是 ClearType 彩色抗锯齿 */
+  /** 终端字边:false 用 ClearType 彩色抗锯齿,null(默认)灰度 */
   termGrayscale: boolean | null;
 };
 
@@ -38,7 +40,15 @@ export const LIMITS = { ui: [10, 22], code: [9, 32], term: [9, 32] } as const;
 
 /** 首选字体后面接的兜底:中文落到雅黑 */
 const UI_STACK = `"Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`;
-const CODE_STACK = `"Cascadia Mono", Consolas, "SF Mono", Menlo, "Microsoft YaHei", "PingFang SC", monospace`;
+// 代码和终端默认 JetBrains Mono:本机装了用本机的(静态字重、带像素对齐),没装用打包进来的可变字重版(OFL,只有拉丁等西文);
+// 它不含中文,中文落到雅黑 / 苹方上。别换成自带中文的等宽字体当默认:那类字体的中文没做小字号像素对齐,13~16px 下发糊
+const CODE_STACK = `"JetBrains Mono", "JetBrains Mono Variable", Consolas, "SF Mono", Menlo, "Microsoft YaHei", "PingFang SC", monospace`;
+
+/** 打包进来的 JetBrains Mono 加载完再建终端:xterm 建的时候就量字宽,字体没到会按兜底字体量,字挤在一起或留空 */
+export const webFontsReady = () =>
+  Promise.all(
+    ["400", "700", "italic 400", "italic 700"].map((w) => document.fonts.load(`${w} 16px "JetBrains Mono Variable"`)),
+  ).catch(() => undefined);
 
 export const EMPTY: Appearance = { language: null, theme: null, codeLayout: null, uiFont: null, uiSize: null, codeFont: null, codeSize: null, termFont: null, termSize: null, uiWeight: null, codeWeight: null, termWeight: null, termGrayscale: null };
 
@@ -57,7 +67,8 @@ export function terminalFont(): { family: string; size: number; weight: number; 
     weight,
     // 程序要的粗体再粗三档,常规是 400 时就是 700
     boldWeight: Math.min(900, weight + 300),
-    grayscale: current.termGrayscale === true,
+    // 默认灰度:彩色(ClearType)的字边带红蓝,深色底上看着刺眼、偏亮
+    grayscale: current.termGrayscale !== false,
   };
 }
 

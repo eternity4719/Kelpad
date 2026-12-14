@@ -44,7 +44,7 @@ pub struct Appearance {
     pub ui_weight: Option<u16>,
     pub code_weight: Option<u16>,
     pub term_weight: Option<u16>,
-    /// 终端字边用灰度抗锯齿(和 JetBrains IDE 一样柔),不填是 ClearType 彩色抗锯齿
+    /// 终端字边:false 用 ClearType 彩色抗锯齿(锐、偏亮),不填是灰度抗锯齿
     pub term_grayscale: Option<bool>,
 }
 

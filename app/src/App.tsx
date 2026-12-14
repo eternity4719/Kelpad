@@ -11,7 +11,7 @@ import { Copy, FileText, FolderOpen, SquareTerminal } from "lucide-react";
 import { ContextMenu } from "./components/ContextMenu";
 import { absPath, gitDiscard, gitStage, gitUnstage, type Change } from "./lib/git";
 import { emptyView, persistSoon, readPersisted, type Persisted, type ProjectView } from "./lib/state";
-import { applyAppearance, EMPTY as EMPTY_APPEARANCE, loadAppearance, saveAppearance, type Appearance } from "./lib/appearance";
+import { applyAppearance, EMPTY as EMPTY_APPEARANCE, loadAppearance, saveAppearance, webFontsReady, type Appearance } from "./lib/appearance";
 import { loadCustomThemes } from "./lib/themes";
 import { ThemePicker } from "./components/ThemePicker";
 import { useMcp } from "./hooks/useMcp";
@@ -75,7 +75,8 @@ export function App() {
   const dragBase = useRef(0);
 
   useEffect(() => {
-    void readPersisted().then(setSt);
+    // 终端要等打包的字体到了再建(见 webFontsReady),界面状态读到也先不放出来
+    void Promise.all([readPersisted(), webFontsReady()]).then(([s]) => setSt(s));
     void listShells().then(setShells);
     // 自定义主题先读进来,设置里选的可能就是它
     void Promise.all([loadAppearance(), loadCustomThemes()]).then(([a]) => {
