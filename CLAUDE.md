@@ -157,6 +157,9 @@ Docker 镜像 `Dockerfile`(node:22-bookworm-slim 底子,带 git/ssh;程序在 Ac
   IDEA 看着清楚就是这个原因(默认 JetBrains Mono,中文走雅黑)。用户本机的 JetBrains Mono 是从 IDEA 的 `jbr/lib/fonts` 装到用户字体里的。
   所以界面、代码、终端默认字体都是 JetBrains Mono(`@fontsource-variable/jetbrains-mono` 打包进界面,本机装了的优先),终端默认灰度抗锯齿;
   xterm 建的时候就量字宽,App 等 `webFontsReady()` 再放出界面状态建终端。
+- **终端里个别字画成别的字的碎片(带着别的颜色)是 `@xterm/addon-webgl` 0.19.0 的字形贴图 bug**(2026-12-15 用户截图「胡」变成红色乱块):
+  共用贴图合并页后按每页各自的版本号判断要不要重传显卡,版本号撞上就用了旧页。`vite.config.ts` 里的 `fixWebglAtlasVersion`
+  打包时照上游改成全局递增;升级这个插件时它会报「预期改 5 处」,看新版修了(上游 master 已修)就删掉那段。
 - **建窗口的命令必须是 async**(`open_window`):Windows 上在同步命令里建窗口会死锁(WebView2 的问题,Tauri 文档写着),
   2026-12-14 第一版多窗口就是这样,点「新窗口」整个程序卡死。
 - **前端 `listen` 要带 `target: WINDOW_LABEL`**(`ipc.listen` 已经带了):Tauri 2 不带 target 默认收「任意目标」,
