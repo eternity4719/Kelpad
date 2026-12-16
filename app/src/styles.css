@@ -1044,8 +1044,6 @@ kbd {
 
 .history-row {
   display: flex;
-  align-items: center;
-  height: 26px;
   padding-right: 10px;
   cursor: pointer;
 }
@@ -1063,12 +1061,19 @@ kbd {
   stroke-width: 1.6;
 }
 
+/* 高度由 HistoryList 按 ROW / REFS 写在 style 里,和左边分支线对齐 */
 .history-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.history-line {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  flex: 1;
 }
 
 .history-subject {
@@ -1646,16 +1651,16 @@ kbd {
   outline: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
 }
 
-/* 分支标签最多占一半宽,提交说明至少留出一截 */
+/* 分支标签单独一行,在提交说明上方、贴着它;放不下的截掉,鼠标悬停在整行上看全部 */
 .history-refs {
-  display: inline-flex;
-  flex-shrink: 1;
-  max-width: 50%;
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
   overflow: hidden;
 }
 
 .history-refs .ref {
-  max-width: 110px;
+  max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
