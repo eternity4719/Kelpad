@@ -5,7 +5,7 @@ import { ChevronDown, Columns2, FileCode2, Plus, SquareTerminal, X } from "lucid
 import type { ShellInfo } from "../lib/api";
 import type { MovedTerminal } from "../lib/termRegistry";
 import { t } from "../lib/i18n";
-import { useClickOutside } from "../hooks/ui";
+import { useClickOutside, useDragSort, type DragSort } from "../hooks/ui";
 
 export type TermTab = {
   id: number;
@@ -46,6 +46,10 @@ type Props = {
   onNew: (shell?: string) => void;
   onClose: (id: number) => void;
   onToggleSplit: () => void;
+  /** 拖动终端标签换位置 */
+  onMoveTab: (from: number, to: number) => void;
+  /** 「和终端同一排标签」时拖动文件标签换位置 */
+  onMoveFile?: (from: number, to: number) => void;
   /** 「和终端同一排标签」时打开的文件,排在终端标签后面;弹窗模式不传 */
   files?: FileTab[];
   /** 现在中间显示的是这个文件(null = 显示终端) */
@@ -64,46 +68,55 @@ export function TerminalPane(props: Props) {
   const termShown = shownFile === null;
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const termSort = useDragSort("x", props.onMoveTab);
+  const fileSort = useDragSort("x", (from, to) => props.onMoveFile?.(from, to));
 
   useClickOutside(menuRef, menu, () => setMenu(false));
 
   return (
     <div className="terminal-pane">
-      <div className="tabs term-tabs">
-        {tabs.map((tab) => (
-          <div
-            key={tab.id}
-            className={`tab${termShown && (tab.id === activeId || tab.id === splitId) ? " active" : ""}${termShown && splitId !== null && tab.id === focusedId ? " focused" : ""}${tab.exited ? " exited" : ""}`}
-            title={tab.status?.message ? `${tabTitle(tab)}\n${tab.status.message}` : tabTitle(tab)}
-            onClick={() => onActivate(tab.id)}
-            onAuxClick={(e) => e.button === 1 && onClose(tab.id)}
-          >
-            <SquareTerminal size={13} className="tab-icon" />
-            {tab.status && <span className={`status-dot ${tab.status.state}`} />}
-            <span className="tab-name">{tabTitle(tab)}</span>
-            <button
-              className="tab-close"
-              onClick={(e) => {
-                e.stopPropagation();
-                onClose(tab.id);
-              }}
+      <div className={`tabs term-tabs${termShown && splitId !== null ? " split" : ""}`}>
+        {/* 终端标签、文件标签各自拖动排序,不混在一起 */}
+        <div className="tab-group" ref={termSort.list}>
+          {tabs.map((tab, i) => (
+            <div
+              key={tab.id}
+              className={`tab${termShown && (tab.id === activeId || tab.id === splitId) ? " active" : ""}${termShown && splitId !== null && tab.id === focusedId ? " focused" : ""}${tab.exited ? " exited" : ""}${termSort.mark(i)}`}
+              title={tab.status?.message ? `${tabTitle(tab)}\n${tab.status.message}` : tabTitle(tab)}
+              {...termSort.bind(i, () => onActivate(tab.id))}
+              onAuxClick={(e) => e.button === 1 && onClose(tab.id)}
             >
-              <X size={13} />
-            </button>
-          </div>
-        ))}
-        {files.map((f) => (
-          <FileTabItem
-            key={f.path}
-            className="file-tab"
-            icon
-            name={f.name}
-            title={f.title}
-            active={f.path === shownFile}
-            onShow={() => onShowFile?.(f.path)}
-            onClose={() => onCloseFile?.(f.path)}
-          />
-        ))}
+              <SquareTerminal size={13} className="tab-icon" />
+              {tab.status && <span className={`status-dot ${tab.status.state}`} />}
+              <span className="tab-name">{tabTitle(tab)}</span>
+              <button
+                className="tab-close"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onClose(tab.id);
+                }}
+              >
+                <X size={13} />
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="tab-group" ref={fileSort.list}>
+          {files.map((f, i) => (
+            <FileTabItem
+              key={f.path}
+              className="file-tab"
+              icon
+              name={f.name}
+              title={f.title}
+              active={f.path === shownFile}
+              sort={fileSort}
+              index={i}
+              onShow={() => onShowFile?.(f.path)}
+              onClose={() => onCloseFile?.(f.path)}
+            />
+          ))}
+        </div>
         <div className="new-term" ref={menuRef}>
           <button className="icon-btn" title={t("新开终端 (Ctrl+Shift+T)")} onClick={() => onNew()}>
             <Plus size={15} />
@@ -141,7 +154,7 @@ export function TerminalPane(props: Props) {
   );
 }
 
-/** 一个文件标签:点了显示、中键或右边的叉关掉。代码窗顶上那排、「和终端同一排标签」时终端那排共用 */
+/** 一个文件标签:点了显示、中键或右边的叉关掉、按住拖动换位置。代码窗顶上那排、「和终端同一排标签」时终端那排共用 */
 export function FileTabItem(p: {
   name: string;
   title: string;
@@ -149,14 +162,17 @@ export function FileTabItem(p: {
   /** 前面画个文件图标(和终端标签混排时区分) */
   icon?: boolean;
   className?: string;
+  /** 这排标签的拖动排序,index 是自己在这排里的位置 */
+  sort: DragSort;
+  index: number;
   onShow: () => void;
   onClose: () => void;
 }) {
   return (
     <div
-      className={`tab${p.className ? ` ${p.className}` : ""}${p.active ? " active" : ""}`}
+      className={`tab${p.className ? ` ${p.className}` : ""}${p.active ? " active" : ""}${p.sort.mark(p.index)}`}
       title={p.title}
-      onClick={p.onShow}
+      {...p.sort.bind(p.index, p.onShow)}
       onAuxClick={(e) => e.button === 1 && p.onClose()}
     >
       {p.icon && <FileCode2 size={13} className="tab-icon" />}

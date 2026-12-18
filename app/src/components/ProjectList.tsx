@@ -1,8 +1,8 @@
 // 侧栏上半:项目列表。点一下切过去,目录树、代码、终端整套跟着换;按住拖动可以排序
-import { useRef, useState } from "react";
 import { AppWindow, Plus, X } from "lucide-react";
 import type { Project } from "../lib/state";
 import { t } from "../lib/i18n";
+import { useDragSort } from "../hooks/ui";
 
 type Props = {
   projects: Project[];
@@ -28,48 +28,8 @@ function avatarColor(name: string): string {
   return PALETTE[h % PALETTE.length];
 }
 
-/** 按下后移动超过这么多像素才算拖动,不然就是点击 */
-const DRAG_THRESHOLD = 4;
-
 export function ProjectList({ projects, activeId, onSelect, onAdd, onRemove, onMove, onMenu, onNewWindow, marks }: Props) {
-  // 拖动排序用指针事件自己做:Tauri 开了「拖文件进窗口」,Windows 上网页自带的拖放就不能用了
-  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
-  const start = useRef<{ index: number; y: number; moved: boolean } | null>(null);
-  const list = useRef<HTMLDivElement>(null);
-
-  const indexAt = (y: number) => {
-    const rows = [...(list.current?.children ?? [])] as HTMLElement[];
-    const i = rows.findIndex((r) => y < r.getBoundingClientRect().top + r.offsetHeight / 2);
-    return i < 0 ? rows.length - 1 : i;
-  };
-
-  const onPointerDown = (e: React.PointerEvent, index: number) => {
-    if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
-    start.current = { index, y: e.clientY, moved: false };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-
-  const onPointerMove = (e: React.PointerEvent) => {
-    const s = start.current;
-    if (!s) return;
-    if (!s.moved && Math.abs(e.clientY - s.y) < DRAG_THRESHOLD) return;
-    s.moved = true;
-    setDrag({ from: s.index, to: indexAt(e.clientY) });
-  };
-
-  const onPointerUp = (e: React.PointerEvent, id: string) => {
-    const s = start.current;
-    start.current = null;
-    e.currentTarget.releasePointerCapture(e.pointerId);
-    setDrag(null);
-    if (!s) return;
-    if (!s.moved) {
-      onSelect(id);
-      return;
-    }
-    const to = indexAt(e.clientY);
-    if (to !== s.index) onMove(s.index, to);
-  };
+  const sort = useDragSort("y", onMove);
 
   return (
     <div className="projects">
@@ -86,17 +46,13 @@ export function ProjectList({ projects, activeId, onSelect, onAdd, onRemove, onM
           </button>
         </span>
       </div>
-      <div className="project-items" ref={list}>
+      <div className="project-items" ref={sort.list}>
         {projects.map((p, i) => (
           <div
             key={p.id}
-            className={`project-item${p.id === activeId ? " active" : ""}${drag?.from === i ? " dragging" : ""}${
-              drag && drag.to === i && drag.from !== i ? (drag.to < drag.from ? " drop-before" : " drop-after") : ""
-            }`}
+            className={`project-item${p.id === activeId ? " active" : ""}${sort.mark(i)}`}
             title={p.path}
-            onPointerDown={(e) => onPointerDown(e, i)}
-            onPointerMove={onPointerMove}
-            onPointerUp={(e) => onPointerUp(e, p.id)}
+            {...sort.bind(i, () => onSelect(p.id))}
             onContextMenu={(e) => {
               e.preventDefault();
               onMenu(p.id, e.clientX, e.clientY);

@@ -4,6 +4,7 @@ import type { ShellInfo } from "../lib/api";
 import { TERMINAL_ID_BASE } from "../lib/ipc";
 import type { TermTab } from "../components/TerminalPane";
 import type { Slot } from "../components/TerminalView";
+import { moveItem } from "./ui";
 
 export type ProjectTerms = {
   tabs: TermTab[];
@@ -112,6 +113,9 @@ export function useTerminals(shells: ShellInfo[]) {
     [patch],
   );
 
+  /** 拖动标签换位置 */
+  const move = useCallback((pid: string, from: number, to: number) => patch(pid, (t) => ({ ...t, tabs: moveItem(t.tabs, from, to) })), [patch]);
+
   const focus = useCallback((pid: string, id: number) => patch(pid, (t) => (t.focused === id ? t : { ...t, focused: id })), [patch]);
 
   const drop = useCallback((pid: string) => {
@@ -125,7 +129,7 @@ export function useTerminals(shells: ShellInfo[]) {
   /** 收下从别的窗口搬过来的一整套终端(标签带 moved,挂上时接上原来的进程) */
   const adopt = useCallback((pid: string, t: ProjectTerms) => setTerms((prev) => ({ ...prev, [pid]: t })), []);
 
-  return { terms, open, toggleSplit, activate, close, update, focus, drop, adopt };
+  return { terms, open, toggleSplit, activate, close, update, move, focus, drop, adopt };
 }
 
 export function slotOf(t: ProjectTerms, id: number, isActiveProject: boolean): Slot {

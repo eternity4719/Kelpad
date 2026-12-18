@@ -39,6 +39,7 @@ import { t, useLang } from "./lib/i18n";
 import { useGitStatus } from "./hooks/useGitStatus";
 import { slotOf, useTerminals } from "./hooks/useTerminals";
 import { useToasts } from "./hooks/useToasts";
+import { moveItem } from "./hooks/ui";
 import type { FileInfo, Jump } from "./components/CodeView";
 import { CodeModal } from "./components/CodeModal";
 import { FileTree } from "./components/FileTree";
@@ -280,12 +281,7 @@ export function App() {
   /** 项目列表拖动排序 */
   const moveProject = useCallback(
     (from: number, to: number) =>
-      update((s) => {
-        const projects = [...s.projects];
-        const [moved] = projects.splice(from, 1);
-        projects.splice(to, 0, moved);
-        return { ...s, projects };
-      }),
+      update((s) => ({ ...s, projects: moveItem(s.projects, from, to) })),
     [update],
   );
 
@@ -386,6 +382,11 @@ export function App() {
         const activeFile = v.activeFile === path ? (openFiles[Math.min(idx, openFiles.length - 1)] ?? null) : v.activeFile;
         return { ...v, openFiles, activeFile };
       }),
+    [updateView],
+  );
+
+  const moveFile = useCallback(
+    (from: number, to: number) => updateView((v) => ({ ...v, openFiles: moveItem(v.openFiles, from, to) })),
     [updateView],
   );
 
@@ -576,6 +577,7 @@ export function App() {
         jump={jump}
         onActivate={(path) => updateView((v) => ({ ...v, activeFile: path }))}
         onCloseFile={closeFile}
+        onMoveFile={moveFile}
         onOpenFile={openFile}
         onHide={closeModal}
         onInfo={setFileInfo}
@@ -638,6 +640,8 @@ export function App() {
                 terms.open(project.id, shell);
               }}
               onClose={(id) => project && terms.close(project.id, id)}
+              onMoveTab={(from, to) => project && terms.move(project.id, from, to)}
+              onMoveFile={moveFile}
               onToggleSplit={() => {
                 if (!project) return;
                 showTerminal();
@@ -659,7 +663,8 @@ export function App() {
               {Object.entries(terms.terms).flatMap(([pid, pt]) => {
                 const owner = st.projects.find((p) => p.id === pid);
                 if (!owner) return [];
-                return pt.tabs.map((tab) => (
+                // 按编号固定顺序挂,拖标签换位置时终端不在页面里挪
+                return [...pt.tabs].sort((a, b) => a.id - b.id).map((tab) => (
                   <TerminalView
                     key={tab.id}
                     id={tab.id}

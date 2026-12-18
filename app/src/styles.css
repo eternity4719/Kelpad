@@ -367,6 +367,8 @@ kbd {
   color: var(--text-dim);
   cursor: pointer;
   position: relative;
+  /* 当前标签的圆角块(::before,z-index -1)画在标签自己的底色之上、文字之下 */
+  isolation: isolate;
   flex-shrink: 0;
 }
 
@@ -375,18 +377,18 @@ kbd {
 }
 
 .tab.active {
-  background: var(--bg);
   color: var(--text);
 }
 
+/* 当前标签:和 IDEA 一样里面一块主题色的圆角块,一眼看出是哪个 */
 .tab.active::before {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 2px;
-  background: var(--accent);
+  inset: 5px 3px;
+  z-index: -1;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
 }
 
 .tab.exited .tab-name {
@@ -834,16 +836,13 @@ kbd {
 
 /* ---------- 标签页:分屏焦点 ---------- */
 
-.tab.focused::before {
-  height: 3px;
-}
-
-.tab.active:not(.focused) .tab-icon {
+/* 分屏时两个标签都算当前,没焦点的那个画淡;不分屏时没有 focused,别套上 */
+.term-tabs.split .tab.active:not(.focused) .tab-icon {
   color: var(--text-faint);
 }
 
-.term-tabs .tab.active:not(.focused)::before {
-  opacity: 0.35;
+.term-tabs.split .tab.active:not(.focused)::before {
+  opacity: 0.4;
 }
 
 /* ---------- 右边 Git 面板 ---------- */
@@ -1819,8 +1818,8 @@ kbd {
   border-right: 1px solid var(--border);
 }
 
-.modal-tabs .tab.active {
-  background: var(--bg);
+.modal-tabs .tab.active::before {
+  inset: 8px 3px;
 }
 
 .code-path {
@@ -2198,17 +2197,20 @@ kbd {
   font-size: 15px;
 }
 
-/* 项目列表拖动排序 */
-.project-item.dragging {
-  opacity: 0.45;
+/* 拖动排序(项目列表竖着、标签横着):被拖的浮起来跟着鼠标走(位移由 useDragSort 写在 style 上) */
+.project-item.dragging,
+.tab.dragging {
+  background: var(--bg-elev);
+  color: var(--text);
+  box-shadow: 0 4px 14px var(--shadow);
+  outline: 1px solid var(--border-strong);
+  outline-offset: -1px;
+  cursor: grabbing;
 }
 
-.project-item.drop-before {
-  box-shadow: inset 0 2px 0 var(--accent);
-}
-
-.project-item.drop-after {
-  box-shadow: inset 0 -2px 0 var(--accent);
+/* 终端那排标签里终端、文件各包一层,只为各自拖动排序,不占布局 */
+.tab-group {
+  display: contents;
 }
 
 /* ---------- 设置里的开关 ---------- */

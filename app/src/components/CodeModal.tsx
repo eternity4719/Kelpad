@@ -14,6 +14,7 @@ import { ImageView, isImage } from "./ImageView";
 import { Modal } from "./Modal";
 import { FileTabItem } from "./TerminalPane";
 import { t } from "../lib/i18n";
+import { useDragSort } from "../hooks/ui";
 
 type Props = {
   open: boolean;
@@ -25,6 +26,8 @@ type Props = {
   jump: { path: string; jump: Jump } | null;
   onActivate: (path: string) => void;
   onCloseFile: (path: string) => void;
+  /** 拖动标签换位置 */
+  onMoveFile: (from: number, to: number) => void;
   onOpenFile: (path: string) => void;
   onHide: () => void;
   onInfo: (info: FileInfo | null) => void;
@@ -33,6 +36,7 @@ type Props = {
 export function CodeModal(p: Props) {
   /** 切到源码看的 Markdown / HTML 文件(没在这里的显示预览) */
   const [source, setSource] = useState<Set<string>>(new Set());
+  const sort = useDragSort("x", p.onMoveFile);
 
   // 搜索结果要跳到某一行:预览里没有行,先切回源码
   useEffect(() => {
@@ -58,13 +62,15 @@ export function CodeModal(p: Props) {
   };
 
   const tabs = (
-    <div className="tabs modal-tabs">
-      {p.openFiles.map((path) => (
+    <div className="tabs modal-tabs" ref={sort.list}>
+      {p.openFiles.map((path, i) => (
         <FileTabItem
           key={path}
           name={baseName(path)}
           title={relativePath(p.root, path)}
           active={path === active}
+          sort={sort}
+          index={i}
           onShow={() => p.onActivate(path)}
           onClose={() => p.onCloseFile(path)}
         />
@@ -93,7 +99,8 @@ export function CodeModal(p: Props) {
 
   const body = (
       <div className="editor-body">
-        {p.openFiles.map((path) =>
+        {/* 按路径固定顺序挂,拖标签换位置时编辑器不在页面里挪(HTML 预览的 iframe 一挪就重新加载) */}
+        {[...p.openFiles].sort().map((path) =>
           isImage(path) ? (
             <ImageView key={path} path={path} visible={p.open && path === active} onInfo={p.onInfo} />
           ) : (
