@@ -158,8 +158,9 @@ Docker 镜像 `Dockerfile`(node:22-bookworm-slim 底子,带 git/ssh;程序在 Ac
   所以界面、代码、终端默认字体都是 JetBrains Mono(`@fontsource-variable/jetbrains-mono` 打包进界面,本机装了的优先),终端默认灰度抗锯齿;
   xterm 建的时候就量字宽,App 等 `webFontsReady()` 再放出界面状态建终端。
 - **终端里个别字画成别的字的碎片(带着别的颜色)是 `@xterm/addon-webgl` 0.19.0 的字形贴图 bug**(2026-12-15 用户截图「胡」变成红色乱块):
-  共用贴图合并页后按每页各自的版本号判断要不要重传显卡,版本号撞上就用了旧页。`vite.config.ts` 里的 `fixWebglAtlasVersion`
-  打包时照上游改成全局递增;升级这个插件时它会报「预期改 5 处」,看新版修了(上游 master 已修)就删掉那段。
+  共用贴图合并页后按每页各自的版本号判断要不要重传显卡,版本号撞上就用了旧页。先在 `vite.config.ts` 打过补丁,
+  2026-12-20 整套 xterm 换成 beta(`6.1.0-beta.340` 一族,0.20 的 webgl 已改成全局递增 `++nextVersion`),补丁删了。
+  **xterm 一族钉死具体 beta 版本、一起升**(插件的 peerDependencies 要求同一批核心库),升完跑 `term-test.ps1`;0.20 / 6.1 正式版出来后换回正式版。
 - **建窗口的命令必须是 async**(`open_window`):Windows 上在同步命令里建窗口会死锁(WebView2 的问题,Tauri 文档写着),
   2026-12-14 第一版多窗口就是这样,点「新窗口」整个程序卡死。
 - **前端 `listen` 要带 `target: WINDOW_LABEL`**(`ipc.listen` 已经带了):Tauri 2 不带 target 默认收「任意目标」,
