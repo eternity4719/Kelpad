@@ -58,6 +58,9 @@ type DragStart = {
   moved: boolean;
   /** 各条目中线 */
   mids: number[];
+  /** 被拖那项的前沿、后沿(横着是左右,竖着是上下) */
+  lo: number;
+  hi: number;
   /** 被拖那项的宽(横着)或高(竖着),别的条目让位就挪这么多 */
   size: number;
   /** 被拖那项最多能挪到哪(不出这一排) */
@@ -78,11 +81,12 @@ export function useDragSort(axis: "x" | "y", onMove: (from: number, to: number) 
   const posOf = (e: React.PointerEvent) => (axis === "x" ? e.clientX : e.clientY);
   const translate = axis === "x" ? "translateX" : "translateY";
 
-  /** 被拖那项挪了 offset 之后落在第几位 = 除了它自己,中线在它中线前面的有几个 */
-  const indexAt = (s: DragStart, offset: number) => {
-    const center = s.mids[s.index] + offset;
-    return s.mids.filter((m, i) => i !== s.index && m < center).length;
-  };
+  /**
+   * 被拖那项挪了 offset 之后落在第几位:后面的条目,被拖那项的后沿越过它的中线就换到前面;前面的条目,前沿退过它的中线就换到后面。
+   * 不能拿两边中线比:长标签最多只能挪到这一排的尽头,中线够不着旁边短标签的中线,往那边就永远换不过去
+   */
+  const indexAt = (s: DragStart, offset: number) =>
+    s.mids.filter((m, i) => (i < s.index ? m < s.lo + offset : i > s.index && m < s.hi + offset)).length;
 
   /** 按下后挪了多少(限制在这一排里) */
   const offsetOf = (s: DragStart, e: React.PointerEvent) => Math.max(s.min, Math.min(s.max, posOf(e) - s.pos));
@@ -110,6 +114,8 @@ export function useDragSort(axis: "x" | "y", onMove: (from: number, to: number) 
         pos: posOf(e),
         moved: false,
         mids: rects.map((r) => (lo(r) + hi(r)) / 2),
+        lo: lo(me),
+        hi: hi(me),
         size: hi(me) - lo(me),
         min: lo(rects[0]) - lo(me),
         max: hi(rects[rects.length - 1]) - hi(me),
