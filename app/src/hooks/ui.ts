@@ -66,6 +66,8 @@ type DragStart = {
   /** 被拖那项最多能挪到哪(不出这一排) */
   min: number;
   max: number;
+  /** 按下时这一排有几项:拖的中途变了(终端退出关了标签、MCP 新开了终端),记下的序号就对不上了 */
+  count: number;
 };
 
 /**
@@ -90,6 +92,15 @@ export function useDragSort(axis: "x" | "y", onMove: (from: number, to: number) 
 
   /** 按下后挪了多少(限制在这一排里) */
   const offsetOf = (s: DragStart, e: React.PointerEvent) => Math.max(s.min, Math.min(s.max, posOf(e) - s.pos));
+
+  /** 这一排的条目数和按下时不一样了 */
+  const changed = (s: DragStart) => (list.current?.children.length ?? 0) !== s.count;
+
+  /** 放弃这次拖动,条目回原位 */
+  const cancel = () => {
+    start.current = null;
+    setDrag(null);
+  };
 
   /** 第 index 项的位移:被拖的跟着鼠标,落点和原位之间的往回让一格 */
   const styleOf = (index: number): React.CSSProperties | undefined => {
@@ -119,12 +130,18 @@ export function useDragSort(axis: "x" | "y", onMove: (from: number, to: number) 
         size: hi(me) - lo(me),
         min: lo(rects[0]) - lo(me),
         max: hi(rects[rects.length - 1]) - hi(me),
+        count: rects.length,
       };
       e.currentTarget.setPointerCapture(e.pointerId);
     },
     onPointerMove: (e: React.PointerEvent) => {
       const s = start.current;
       if (!s) return;
+      // 左键已经松了却没收到松开(拖到一半切走了窗口),或者条目数变了:作废,不然标签一直浮着、鼠标划过还跟着走
+      if (!(e.buttons & 1) || changed(s)) {
+        cancel();
+        return;
+      }
       if (!s.moved && Math.abs(posOf(e) - s.pos) < DRAG_THRESHOLD) return;
       s.moved = true;
       const offset = offsetOf(s, e);
@@ -132,20 +149,19 @@ export function useDragSort(axis: "x" | "y", onMove: (from: number, to: number) 
     },
     onPointerUp: (e: React.PointerEvent) => {
       const s = start.current;
-      start.current = null;
-      setDrag(null);
+      cancel();
       if (!s) return;
       if (!s.moved) {
         onClick();
         return;
       }
+      if (changed(s)) return;
       const to = indexAt(s, offsetOf(s, e));
       if (to !== s.index) onMove(s.index, to);
     },
-    onPointerCancel: () => {
-      start.current = null;
-      setDrag(null);
-    },
+    onPointerCancel: cancel,
+    // 捕获被系统收走(切窗口、弹出系统对话框)时不一定有 pointercancel;正常松手后也会来一次,那时 start 已清空,不影响
+    onLostPointerCapture: () => start.current && cancel(),
   });
 
   /** 被拖的那项加 dragging(浮起来的样子) */
