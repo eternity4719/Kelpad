@@ -1936,7 +1936,7 @@ dependencies = [
 
 [[package]]
 name = "kelpad"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "kelpad-core",
  "parking_lot",
@@ -1951,7 +1951,7 @@ dependencies = [
 
 [[package]]
 name = "kelpad-core"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "base64 0.22.1",
  "encoding_rs",
@@ -1968,7 +1968,7 @@ dependencies = [
 
 [[package]]
 name = "kelpad-server"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "axum",
  "futures-util",
