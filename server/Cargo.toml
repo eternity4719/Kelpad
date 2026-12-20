@@ -1,7 +1,7 @@
 [package]
 name = "kelpad-server"
 description = "Kelpad 网页版(Docker 版):和桌面版同一套内核,浏览器打开就是同一套界面"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
