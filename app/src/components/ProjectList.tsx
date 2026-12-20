@@ -17,6 +17,8 @@ type Props = {
   onNewWindow?: () => void;
   /** 项目里终端标签上 AI 标的状态(出错 > 完成 > 进行中),在项目名后面画个点 */
   marks?: Record<string, "running" | "done" | "error">;
+  /** 拖分隔条定下的高度(像素);没拖过是 null,按内容撑开、最多占侧栏四成 */
+  height?: number | null;
 };
 
 /** 名字首字母配个固定颜色,一眼认出是哪个项目 */
@@ -28,11 +30,11 @@ function avatarColor(name: string): string {
   return PALETTE[h % PALETTE.length];
 }
 
-export function ProjectList({ projects, activeId, onSelect, onAdd, onRemove, onMove, onMenu, onNewWindow, marks }: Props) {
+export function ProjectList({ projects, activeId, onSelect, onAdd, onRemove, onMove, onMenu, onNewWindow, marks, height }: Props) {
   const sort = useDragSort("y", onMove);
 
   return (
-    <div className="projects">
+    <div className={`projects${height ? " sized" : ""}`} style={height ? { height } : undefined}>
       <div className="section-head">
         <span>{t("项目")}</span>
         <span className="section-actions">

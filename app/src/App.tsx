@@ -95,6 +95,7 @@ export function App() {
   const tabsModeRef = useRef(tabsMode);
   tabsModeRef.current = tabsMode;
   const dragBase = useRef(0);
+  const sidebarRef = useRef<HTMLElement>(null);
 
   const { toasts, toast, close: closeToast } = useToasts();
   const terms = useTerminals(shells);
@@ -587,8 +588,9 @@ export function App() {
   return (
     <div className="app">
       <div className="main">
-        <aside className="sidebar" style={{ width: st.sidebarWidth }}>
+        <aside className="sidebar" style={{ width: st.sidebarWidth }} ref={sidebarRef}>
           <ProjectList
+            height={project ? st.projectsHeight : null}
             projects={st.projects}
             activeId={st.activeId}
             onSelect={(id) => update((s) => ({ ...s, activeId: id }))}
@@ -599,6 +601,20 @@ export function App() {
             onNewWindow={IS_TAURI ? newWindow : undefined}
             marks={termMarks.byProject}
           />
+          {project && (
+            <Splitter
+              horizontal
+              onStart={() => {
+                // 没拖过时高度是按内容撑开的,从现在实际的高度开始拖
+                const el = sidebarRef.current?.querySelector<HTMLElement>(".projects");
+                dragBase.current = el?.offsetHeight ?? 200;
+              }}
+              onDrag={(d) => {
+                const total = sidebarRef.current?.clientHeight ?? 600;
+                update((s) => ({ ...s, projectsHeight: clamp(dragBase.current + d, 60, total - 120) }));
+              }}
+            />
+          )}
           {project && (
             <FileTree
               root={project.path}

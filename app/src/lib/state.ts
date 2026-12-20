@@ -19,6 +19,8 @@ export type Persisted = {
   activeId: string | null;
   views: Record<string, ProjectView>;
   sidebarWidth: number;
+  /** 左栏项目列表的高度(像素),拖过分隔条才有;null = 按内容撑开、最多占四成 */
+  projectsHeight: number | null;
   gitOpen: boolean;
   gitWidth: number;
   /** 历史看全部分支还是只看当前分支 */
@@ -31,6 +33,7 @@ export const DEFAULT_STATE: Persisted = {
   activeId: null,
   views: {},
   sidebarWidth: 280,
+  projectsHeight: null,
   gitOpen: true,
   gitWidth: 340,
   historyAll: false,

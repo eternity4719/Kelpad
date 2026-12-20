@@ -118,14 +118,25 @@ kbd {
   inset: -3px;
 }
 
+.splitter-horizontal {
+  height: 1px;
+  cursor: row-resize;
+}
+
 .splitter:hover,
-.dragging-col .splitter-vertical {
+.dragging-col .splitter-vertical,
+.dragging-row .splitter-horizontal {
   background: var(--accent);
 }
 
 .dragging-col,
 .dragging-col * {
   cursor: col-resize !important;
+}
+
+.dragging-row,
+.dragging-row * {
+  cursor: row-resize !important;
 }
 
 /* ---------- 通用小件 ---------- */
@@ -201,7 +212,19 @@ kbd {
   flex-shrink: 0;
 }
 
+/* 拖过分隔条:高度照拖的来,窗口变矮时给目录树至少留一截 */
+.projects.sized {
+  max-height: calc(100% - 120px);
+}
+
+/* 下面跟着分隔条时,分隔条自己就是那条线 */
+.sidebar:has(> .splitter-horizontal) .projects {
+  border-bottom: none;
+}
+
 .project-items {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 0 6px 8px;
 }
