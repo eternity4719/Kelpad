@@ -1,5 +1,5 @@
 // 点历史里的一条提交弹出来:上面是提交信息,左边是改了哪些文件,右边是选中文件的对比
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Copy } from "lucide-react";
 import { fullTime, gitCommitDetail, gitVersions, type CommitDetail, type Versions } from "../../lib/git";
 import { baseName } from "../../lib/api";
@@ -7,10 +7,20 @@ import { Modal } from "../Modal";
 import { useCopy } from "../../hooks/ui";
 import { t } from "../../lib/i18n";
 import { DiffView } from "./DiffView";
+import { Splitter } from "../Splitter";
 
-type Props = { root: string; hash: string; onClose: () => void };
+type Props = {
+  root: string;
+  hash: string;
+  onClose: () => void;
+  /** 左边文件列表的宽度,拖中间的分隔条改,跟窗口状态一起存 */
+  filesWidth: number;
+  setFilesWidth: (w: number) => void;
+};
 
-export function CommitModal({ root, hash, onClose }: Props) {
+export function CommitModal({ root, hash, onClose, filesWidth, setFilesWidth }: Props) {
+  const splitRef = useRef<HTMLDivElement>(null);
+  const dragBase = useRef(0);
   const [detail, setDetail] = useState<CommitDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState(0);
@@ -89,8 +99,8 @@ export function CommitModal({ root, hash, onClose }: Props) {
             <span className="dim">{t("{n} 个文件", { n: detail.files.length })}</span>
           </div>
           {body && <pre className="commit-body">{body}</pre>}
-          <div className="commit-split">
-            <div className="commit-files">
+          <div className="commit-split" ref={splitRef}>
+            <div className="commit-files" style={{ width: filesWidth }}>
               {detail.files.map((f, i) => (
                 <div
                   key={f.path + i}
@@ -104,6 +114,14 @@ export function CommitModal({ root, hash, onClose }: Props) {
                 </div>
               ))}
             </div>
+            <Splitter
+              onStart={() => (dragBase.current = filesWidth)}
+              onDrag={(d) => {
+                // 右边对比至少留 300 像素
+                const total = splitRef.current?.clientWidth ?? 1000;
+                setFilesWidth(Math.round(Math.min(total - 300, Math.max(140, dragBase.current + d))));
+              }}
+            />
             <div className="commit-diff">
               {file ? <DiffView versions={versions} name={baseName(file.path)} /> : <div className="placeholder">{t("这次提交没有改文件")}</div>}
             </div>

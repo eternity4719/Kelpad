@@ -6,6 +6,7 @@ import type { ShellInfo } from "../lib/api";
 import type { MovedTerminal } from "../lib/termRegistry";
 import { t } from "../lib/i18n";
 import { useClickOutside, useDragSort, type DragSort } from "../hooks/ui";
+import { Splitter } from "./Splitter";
 
 export type TermTab = {
   id: number;
@@ -56,6 +57,9 @@ type Props = {
   shownFile?: string | null;
   onShowFile?: (path: string) => void;
   onCloseFile?: (path: string) => void;
+  /** 分屏时左边占的比例,拖中间的分隔条改 */
+  splitRatio: number;
+  onSplitRatio: (r: number) => void;
   children: React.ReactNode;
 };
 
@@ -63,7 +67,9 @@ export type FileTab = { path: string; name: string; title: string };
 
 export function TerminalPane(props: Props) {
   const { tabs, activeId, splitId, focusedId, shells, onActivate, onNew, onClose, onToggleSplit, children } = props;
-  const { files = [], shownFile = null, onShowFile, onCloseFile } = props;
+  const { files = [], shownFile = null, onShowFile, onCloseFile, splitRatio } = props;
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const dragBase = useRef(0);
   /** 显示文件时终端标签都不算「当前」 */
   const termShown = shownFile === null;
   const [menu, setMenu] = useState(false);
@@ -149,7 +155,25 @@ export function TerminalPane(props: Props) {
           )}
         </div>
       </div>
-      <div className={`terminal-body${splitId !== null ? " split" : ""}`}>{children}</div>
+      <div
+        className={`terminal-body${splitId !== null ? " split" : ""}`}
+        style={{ "--split": `${splitRatio * 100}%` } as React.CSSProperties}
+        ref={bodyRef}
+      >
+        {children}
+        {splitId !== null && (
+          <div className="term-split-bar">
+            <Splitter
+              onStart={() => (dragBase.current = splitRatio)}
+              onDrag={(d) => {
+                const w = bodyRef.current?.clientWidth || 1;
+                // 两边都至少留两成
+                props.onSplitRatio(Math.min(0.8, Math.max(0.2, dragBase.current + d / w)));
+              }}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

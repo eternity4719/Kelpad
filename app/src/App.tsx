@@ -675,6 +675,8 @@ export function App() {
               shownFile={shownFile}
               onShowFile={(path) => updateView((v) => ({ ...v, activeFile: path, fileShown: true }))}
               onCloseFile={closeFile}
+              splitRatio={st.termSplit}
+              onSplitRatio={(r) => update((s) => ({ ...s, termSplit: r }))}
             >
               {Object.entries(terms.terms).flatMap(([pid, pt]) => {
                 const owner = st.projects.find((p) => p.id === pid);
@@ -724,6 +726,8 @@ export function App() {
                 toast={toast}
                 historyAll={st.historyAll}
                 setHistoryAll={(v) => update((s) => ({ ...s, historyAll: v }))}
+                changesHeight={st.changesHeight}
+                setChangesHeight={(h) => update((s) => ({ ...s, changesHeight: h }))}
               />
             </aside>
           </>
@@ -765,7 +769,15 @@ export function App() {
           }}
         />
       )}
-      {project && modal?.kind === "commit" && <CommitModal root={project.path} hash={modal.hash} onClose={closeModal} />}
+      {project && modal?.kind === "commit" && (
+        <CommitModal
+          root={project.path}
+          hash={modal.hash}
+          onClose={closeModal}
+          filesWidth={st.commitFilesWidth}
+          setFilesWidth={(w) => update((s) => ({ ...s, commitFilesWidth: w }))}
+        />
+      )}
       {project && modal?.kind === "branches" && (
         <BranchModal
           root={project.path}

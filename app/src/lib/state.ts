@@ -25,6 +25,12 @@ export type Persisted = {
   gitWidth: number;
   /** 历史看全部分支还是只看当前分支 */
   historyAll: boolean;
+  /** Git 面板里改动列表的高度(像素),拖过分隔条才有;null = 按内容撑开、最多占四成半 */
+  changesHeight: number | null;
+  /** 终端左右分屏时左边占的比例 */
+  termSplit: number;
+  /** 提交详情弹窗左边文件列表的宽度 */
+  commitFilesWidth: number;
 };
 
 export const DEFAULT_STATE: Persisted = {
@@ -37,6 +43,9 @@ export const DEFAULT_STATE: Persisted = {
   gitOpen: true,
   gitWidth: 340,
   historyAll: false,
+  changesHeight: null,
+  termSplit: 0.5,
+  commitFilesWidth: 280,
 };
 
 export const emptyView = (): ProjectView => ({ openFiles: [], activeFile: null, expanded: [] });

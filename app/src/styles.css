@@ -504,15 +504,14 @@ kbd {
   background: var(--bg);
 }
 
-/* 分屏中间的竖线 */
-.terminal-body.split::after {
-  content: "";
+/* 分屏中间的分隔条,位置跟 --split(左边占的比例)走 */
+.term-split-bar {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 50%;
-  width: 1px;
-  background: var(--border);
+  left: var(--split, 50%);
+  display: flex;
+  z-index: 3;
 }
 
 .terminal-host {
@@ -528,11 +527,11 @@ kbd {
 
 .terminal-host.slot-left {
   left: 10px;
-  right: calc(50% + 4px);
+  right: calc(100% - var(--split, 50%) + 4px);
 }
 
 .terminal-host.slot-right {
-  left: calc(50% + 10px);
+  left: calc(var(--split, 50%) + 10px);
   right: 0;
 }
 
@@ -952,12 +951,17 @@ kbd {
   border-color: var(--accent);
 }
 
+/* 下面那条线是分隔条 */
 .changes {
   overflow-y: auto;
   max-height: 45%;
   flex-shrink: 0;
   padding-bottom: 6px;
-  border-bottom: 1px solid var(--border);
+}
+
+/* 拖过分隔条:高度照拖的来,面板变矮时给历史至少留一截 */
+.changes.sized {
+  max-height: calc(100% - 160px);
 }
 
 .sub-head {
@@ -1398,11 +1402,10 @@ kbd {
   border-top: 1px solid var(--border);
 }
 
+/* 宽度由分隔条定,右边那条线就是分隔条 */
 .commit-files {
-  width: 280px;
   flex-shrink: 0;
   overflow-y: auto;
-  border-right: 1px solid var(--border);
   padding: 6px 0;
 }
 
@@ -2550,8 +2553,8 @@ kbd {
   min-height: 30px;
 }
 
-/* 分屏的竖线别画在代码上面 */
-.terminal-body.split:has(.code-inline[style*="flex"])::after {
+/* 分屏的分隔条别画在代码上面 */
+.terminal-body.split:has(.code-inline[style*="flex"]) .term-split-bar {
   display: none;
 }
 

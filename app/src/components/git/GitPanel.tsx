@@ -17,6 +17,7 @@ import {
 import { baseName } from "../../lib/api";
 import { gitCommit, gitLog, gitRemote, splitChanges, type Change, type Commit, type GitStatus } from "../../lib/git";
 import { HistoryList } from "./HistoryList";
+import { Splitter } from "../Splitter";
 import { t } from "../../lib/i18n";
 import { modKey } from "../../lib/ipc";
 
@@ -35,6 +36,9 @@ type Props = {
   toast: (kind: "ok" | "error" | "info", title: string, detail?: string) => void;
   historyAll: boolean;
   setHistoryAll: (v: boolean) => void;
+  /** 改动列表的高度,拖它和历史之间的分隔条改;null = 按内容撑开 */
+  changesHeight: number | null;
+  setChangesHeight: (h: number) => void;
 };
 
 const LOG_LIMIT = 400;
@@ -68,6 +72,9 @@ export function GitPanel(props: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [commits, setCommits] = useState<Commit[]>([]);
   const [logError, setLogError] = useState<string | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const changesRef = useRef<HTMLDivElement>(null);
+  const dragBase = useRef(0);
 
   /** 每次读历史加一:切了「全部分支」开关后,前一次慢的结果晚回来不能盖掉新的 */
   const logSeq = useRef(0);
@@ -148,7 +155,7 @@ export function GitPanel(props: Props) {
   const spin = (name: string, icon: React.ReactNode) => (busy === name ? <Loader2 size={15} className="spin" /> : icon);
 
   return (
-    <div className="git-panel">
+    <div className="git-panel" ref={panelRef}>
       <div className="git-head">
         <button className="branch-btn" onClick={props.onBranches} title={t("切换 / 新建分支")}>
           <GitBranch size={14} />
@@ -194,7 +201,11 @@ export function GitPanel(props: Props) {
         </button>
       </div>
 
-      <div className="changes">
+      <div
+        className={`changes${props.changesHeight ? " sized" : ""}`}
+        style={props.changesHeight ? { height: props.changesHeight } : undefined}
+        ref={changesRef}
+      >
         {staged.length > 0 && (
           <>
             <div className="sub-head">
@@ -261,6 +272,21 @@ export function GitPanel(props: Props) {
           />
         ))}
       </div>
+
+      <Splitter
+        horizontal
+        onStart={() => {
+          // 没拖过时高度是按内容撑开的,从现在实际的高度开始拖
+          dragBase.current = changesRef.current?.offsetHeight ?? 200;
+        }}
+        onDrag={(d) => {
+          // 上限是改动区顶到面板底、给历史留 160 像素(和 .changes.sized 的 max-height 一致)
+          const panel = panelRef.current;
+          const changes = changesRef.current;
+          const max = panel && changes ? panel.getBoundingClientRect().bottom - changes.getBoundingClientRect().top - 160 : 600;
+          props.setChangesHeight(Math.round(Math.min(max, Math.max(40, dragBase.current + d))));
+        }}
+      />
 
       <div className="sub-head history-head">
         <span>{t("历史")}</span>
