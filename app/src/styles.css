@@ -564,7 +564,9 @@ kbd {
 }
 
 .dropdown {
-  margin-top: 30px;
+  /* 没写 top,位置跟着 .new-term 走;它竖直居中,不改成贴顶的话菜单会往上下两头展开,前几项顶出窗口 */
+  align-self: flex-start;
+  margin-top: 34px;
   min-width: 150px;
   z-index: 20;
 }
