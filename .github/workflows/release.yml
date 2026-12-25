@@ -97,10 +97,12 @@ jobs:
 
   # macOS:一个 dmg 里同时装 Apple 芯片和 Intel 的程序(universal)。没有 Apple 开发者账号,只做本地签名(tauri.macos.conf.json
   # 的 signingIdentity "-"),没公证:下载后第一次打开会被系统拦,要到「系统设置 → 隐私与安全性」点「仍要打开」(README 里写了)
+  # 用 Intel 的机器:macos-latest 是 Apple 芯片那批,2026-12-25 发 0.1.9 时排了 15 分钟没分到、直接判失败。
+  # 两种芯片的程序都是交叉编译,在哪种上编都一样;GitHub 停掉 Intel 机器后换回 macos-latest
   macos:
     needs: version
     if: needs.version.outputs.build == 'true'
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
