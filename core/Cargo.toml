@@ -1,7 +1,7 @@
 [package]
 name = "kelpad-core"
 description = "Kelpad 内核:文件、Git、终端、设置、MCP。桌面版和网页版共用,Windows、macOS、Linux 都能跑"
-version = "0.1.8"
+version = "0.1.9"
 edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
