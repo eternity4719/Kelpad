@@ -1,5 +1,6 @@
-// 界面上几处重复的小交互:点外面收起、复制后显示「已复制」、列表上下键选择、拖动排序
+// 界面上几处重复的小交互:点外面收起、复制后显示「已复制」、列表上下键选择、拖动排序、标签栏滚动
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { cssPx } from "../lib/appearance";
 
 /** active 时点到 ref 外面就调 onOutside(下拉菜单、右键菜单收起) */
 export function useClickOutside(ref: RefObject<HTMLElement | null>, active: boolean, onOutside: () => void) {
@@ -105,9 +106,9 @@ export function useDragSort(axis: "x" | "y", onMove: (from: number, to: number) 
   /** 第 index 项的位移:被拖的跟着鼠标,落点和原位之间的往回让一格 */
   const styleOf = (index: number): React.CSSProperties | undefined => {
     if (!drag) return undefined;
-    if (index === drag.from) return { transform: `${translate}(${drag.offset}px)`, position: "relative", zIndex: 2 };
+    if (index === drag.from) return { transform: `${translate}(${cssPx(drag.offset)}px)`, position: "relative", zIndex: 2 };
     const between = drag.from < drag.to ? index > drag.from && index <= drag.to : index >= drag.to && index < drag.from;
-    const shift = drag.from < drag.to ? -drag.size : drag.size;
+    const shift = cssPx(drag.from < drag.to ? -drag.size : drag.size);
     // 只在拖的时候带过渡:松手那一下位移和排序同时变,不能再动画一次
     return { transform: between ? `${translate}(${shift}px)` : undefined, transition: "transform 120ms ease" };
   };
@@ -168,6 +169,24 @@ export function useDragSort(axis: "x" | "y", onMove: (from: number, to: number) 
   const mark = (index: number) => (drag?.from === index ? " dragging" : "");
 
   return { list, bind, mark };
+}
+
+/**
+ * 标签多到一排放不下时:切到哪个就把哪个滚进可见范围(active 变了就滚),滚轮左右滚(滚动条是藏着的)。
+ * 返回的两项展开到 .tabs 上
+ */
+export function useTabBar(active: string | null) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // 分屏时两个标签都是 active,滚到有焦点的那个
+    const tab = ref.current?.querySelector(".tab.focused") ?? ref.current?.querySelector(".tab.active");
+    tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [active]);
+  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    // 触摸板横着滑、按着 Shift 滚的,浏览器自己会横着滚
+    if (e.deltaX === 0) e.currentTarget.scrollLeft += e.deltaY;
+  };
+  return { ref, onWheel };
 }
 
 /** 选中项滚进可见范围(列表元素的第 sel 个子元素) */

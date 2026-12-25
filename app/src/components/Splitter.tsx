@@ -1,5 +1,6 @@
 // 拖动分隔条:竖着的一条左右拖(侧栏宽度、终端分屏的左右比例),横着的一条上下拖(左栏项目列表和目录树的比例)
 import { useRef } from "react";
+import { cssPx } from "../lib/appearance";
 
 type Props = {
   /** 拖动时回调鼠标相对起点的位移(像素;竖条是横向位移,横条是纵向位移) */
@@ -26,7 +27,7 @@ export function Splitter({ onDrag, onStart, onEnd, horizontal }: Props) {
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-    onDrag(pos(e) - start.current);
+    onDrag(cssPx(pos(e) - start.current));
   };
 
   // 松手、或者捕获被系统收走(拖到窗口外切走、触屏被打断)都算拖完;只认松手的话后者会一直挂着「拖动中」的光标

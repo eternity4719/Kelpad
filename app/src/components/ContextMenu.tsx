@@ -1,5 +1,6 @@
-// 右键菜单:贴着鼠标弹出,点外面、按 Esc、选了一项都收起;靠窗口边时往回挪,不出界
+// 小菜单:右键菜单贴着鼠标弹出,终端类型菜单贴着按钮弹出。点外面、按 Esc、选了一项都收起;靠窗口边时往回挪,不出界
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { cssPx } from "../lib/appearance";
 
 export type MenuItem = { label: string; icon?: React.ReactNode; onClick: () => void } | "separator";
 
@@ -7,14 +8,14 @@ type Props = { x: number; y: number; items: MenuItem[]; onClose: () => void };
 
 export function ContextMenu({ x, y, items, onClose }: Props) {
   const box = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ left: x, top: y });
+  const [pos, setPos] = useState({ left: cssPx(x), top: cssPx(y) });
 
   useLayoutEffect(() => {
     const r = box.current?.getBoundingClientRect();
     if (!r) return;
     setPos({
-      left: Math.min(x, window.innerWidth - r.width - 6),
-      top: Math.min(y, window.innerHeight - r.height - 6),
+      left: cssPx(Math.max(6, Math.min(x, window.innerWidth - r.width - 6))),
+      top: cssPx(Math.max(6, Math.min(y, window.innerHeight - r.height - 6))),
     });
   }, [x, y]);
 

@@ -14,7 +14,7 @@ import { ImageView, isImage } from "./ImageView";
 import { Modal } from "./Modal";
 import { FileTabItem } from "./TerminalPane";
 import { t } from "../lib/i18n";
-import { useDragSort } from "../hooks/ui";
+import { useDragSort, useTabBar } from "../hooks/ui";
 
 type Props = {
   open: boolean;
@@ -37,6 +37,8 @@ export function CodeModal(p: Props) {
   /** 切到源码看的 Markdown / HTML 文件(没在这里的显示预览) */
   const [source, setSource] = useState<Set<string>>(new Set());
   const sort = useDragSort("x", p.onMoveFile);
+  // 藏着的时候滚不了,打开那一下也要滚一次
+  const bar = useTabBar(p.open ? p.activeFile : null);
 
   // 搜索结果要跳到某一行:预览里没有行,先切回源码
   useEffect(() => {
@@ -62,19 +64,21 @@ export function CodeModal(p: Props) {
   };
 
   const tabs = (
-    <div className="tabs modal-tabs" ref={sort.list}>
-      {p.openFiles.map((path, i) => (
-        <FileTabItem
-          key={path}
-          name={baseName(path)}
-          title={relativePath(p.root, path)}
-          active={path === active}
-          sort={sort}
-          index={i}
-          onShow={() => p.onActivate(path)}
-          onClose={() => p.onCloseFile(path)}
-        />
-      ))}
+    <div className="tabs modal-tabs" {...bar}>
+      <div className="tab-group" ref={sort.list}>
+        {p.openFiles.map((path, i) => (
+          <FileTabItem
+            key={path}
+            name={baseName(path)}
+            title={relativePath(p.root, path)}
+            active={path === active}
+            sort={sort}
+            index={i}
+            onShow={() => p.onActivate(path)}
+            onClose={() => p.onCloseFile(path)}
+          />
+        ))}
+      </div>
     </div>
   );
 

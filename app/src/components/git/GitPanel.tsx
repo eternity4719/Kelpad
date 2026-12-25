@@ -15,6 +15,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { baseName } from "../../lib/api";
+import { cssPx } from "../../lib/appearance";
 import { gitCommit, gitLog, gitRemote, splitChanges, type Change, type Commit, type GitStatus } from "../../lib/git";
 import { HistoryList } from "./HistoryList";
 import { Splitter } from "../Splitter";
@@ -283,7 +284,7 @@ export function GitPanel(props: Props) {
           // 上限是改动区顶到面板底、给历史留 160 像素(和 .changes.sized 的 max-height 一致)
           const panel = panelRef.current;
           const changes = changesRef.current;
-          const max = panel && changes ? panel.getBoundingClientRect().bottom - changes.getBoundingClientRect().top - 160 : 600;
+          const max = panel && changes ? cssPx(panel.getBoundingClientRect().bottom - changes.getBoundingClientRect().top) - 160 : 600;
           props.setChangesHeight(Math.round(Math.min(max, Math.max(40, dragBase.current + d))));
         }}
       />

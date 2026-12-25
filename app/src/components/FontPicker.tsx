@@ -2,6 +2,7 @@
 // 和深色界面不搭),每个字体名用它自己的字体显示;上下键选、回车定、Esc 收起
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { cssPx } from "../lib/appearance";
 import { t } from "../lib/i18n";
 import { moveSelection, useClickOutside, useScrollToSelected } from "../hooks/ui";
 
@@ -28,13 +29,14 @@ export function FontPicker({ value, placeholder, fonts, onChange }: Props) {
     if (!open || !box.current) return;
     const r = box.current.getBoundingClientRect();
     const height = 280;
-    const below = window.innerHeight - r.bottom;
-    const up = below < height + 12 && r.top > below;
+    const above = cssPx(r.top);
+    const below = cssPx(window.innerHeight - r.bottom);
+    const up = below < height + 12 && above > below;
     setPos({
-      left: r.left,
-      width: r.width,
-      ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }),
-      maxHeight: Math.min(height, (up ? r.top : below) - 12),
+      left: cssPx(r.left),
+      width: cssPx(r.width),
+      ...(up ? { bottom: cssPx(window.innerHeight - r.top) + 4 } : { top: cssPx(r.bottom) + 4 }),
+      maxHeight: Math.min(height, (up ? above : below) - 12),
     });
   }, [open]);
 

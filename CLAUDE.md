@@ -137,6 +137,9 @@ Docker 镜像 `Dockerfile`(node:22-bookworm-slim 底子,带 git/ssh;程序在 Ac
   `open_url` 只认 http/https。
 - `lib/appearance.ts`:字体字号。界面字号用 WebView 整页缩放(`setZoom`,按钮间距一起放大;网页版用 CSS `zoom`);
   代码字号写 CSS 变量 `--code-size`、终端字号给 xterm,两者都除以缩放倍数,设多大看到就是多大。改了发 `kelpad-appearance` 事件,代码区和终端重新量尺寸。
+  网页版的 CSS `zoom` 有三个坑(2026-12-25):鼠标坐标、`getBoundingClientRect` 的值写进样式前要过 `cssPx()`;`vw`/`vh` 也跟着放大,弹窗上限写 `%`;
+  xterm 不认外层 zoom,`.terminal-xterm` 用 `--ui-zoom` 抵消掉、字号不除。改定位类的代码把网页版界面字号调到 20 再看一遍。
+- 弹出的小菜单一律用 `ContextMenu`(自己会收在窗口里),别手写 `position: fixed` 的下拉。标签栏用 `useTabBar`(切到哪个滚到哪个、滚轮横滚)。
 - `lib/themes.ts`:配色主题。每个主题一组基础色板,推出 `:root` 上的 CSS 变量(界面 `--bg`/`--text`/`--danger`…、
   代码高亮 `--syn-*`、编辑器 `--editor-*`、diff `--diff-*`)和终端的 xterm 色值;`components/ThemePicker.tsx` 是 Zed 式的选择框
   (上下键预览、回车定、Esc 还原),Ctrl+K Ctrl+T 打开(Ctrl+K 不拦,照常发给终端)。存在 settings.json 的 `appearance.theme`,

@@ -543,16 +543,24 @@ kbd {
   scrollbar-width: thin;
 }
 
+/* 标签再多也钉在右边看得见;标签滚进可见范围时给它让出位置 */
 .new-term {
   display: flex;
   align-items: center;
   padding: 0 6px;
   gap: 1px;
-  position: relative;
+  flex-shrink: 0;
+  position: sticky;
+  right: 0;
+  z-index: 3;
+  background: var(--bg-tabs);
 }
 
-/* 浮在上面的小菜单(终端类型下拉、字体下拉、右键菜单)共用的底:底色、边框、圆角、阴影 */
-.dropdown,
+.term-tabs {
+  scroll-padding-right: 84px;
+}
+
+/* 浮在上面的小菜单(字体下拉、右键菜单、终端类型菜单)共用的底:底色、边框、圆角、阴影 */
 .font-list,
 .context-menu {
   position: fixed;
@@ -561,24 +569,6 @@ kbd {
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   box-shadow: 0 12px 36px var(--shadow);
-}
-
-.dropdown {
-  /* 没写 top,位置跟着 .new-term 走;它竖直居中,不改成贴顶的话菜单会往上下两头展开,前几项顶出窗口 */
-  align-self: flex-start;
-  margin-top: 34px;
-  min-width: 150px;
-  z-index: 20;
-}
-
-.dropdown-item {
-  padding: 7px 12px;
-  border-radius: 5px;
-  cursor: pointer;
-}
-
-.dropdown-item:hover {
-  background: var(--accent-soft);
 }
 
 /* ---------- 欢迎页 ---------- */
@@ -1166,8 +1156,9 @@ kbd {
 .modal {
   display: flex;
   flex-direction: column;
-  max-width: 96vw;
-  max-height: 92vh;
+  /* 用 % 不用 vw/vh:网页版整页放大(CSS zoom)时 vw/vh 也跟着放大,弹窗会比窗口还大、标题栏顶出去 */
+  max-width: 96%;
+  max-height: 92%;
   background: var(--bg-side);
   border: 1px solid var(--border-strong);
   border-radius: 12px;
@@ -2131,12 +2122,16 @@ kbd {
 .terminal-xterm {
   width: 100%;
   height: 100%;
+  /* 网页版的整页放大(CSS zoom)在终端里抵消掉:xterm 自己量格子、定画布大小,外面套着 zoom 字会画小、画偏 */
+  zoom: calc(1 / var(--ui-zoom, 1));
 }
 
 .term-find {
   position: absolute;
   top: 4px;
   right: 14px;
+  /* 分屏拖窄了也不伸到旁边那半去 */
+  max-width: calc(100% - 18px);
   z-index: 5;
   display: flex;
   align-items: center;
@@ -2150,6 +2145,7 @@ kbd {
 
 .term-find input {
   width: 200px;
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: 5px;
   background: var(--bg);
@@ -2539,7 +2535,8 @@ kbd {
 .code-inline {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  /* 比终端的搜索框(5)、分屏分隔条(3)都高,不然它们会画在代码上面 */
+  z-index: 6;
   flex-direction: column;
   background: var(--bg);
 }
@@ -2553,11 +2550,6 @@ kbd {
   border-bottom: 1px solid var(--border);
   background: var(--bg-side);
   min-height: 30px;
-}
-
-/* 分屏的分隔条别画在代码上面 */
-.terminal-body.split:has(.code-inline[style*="flex"]) .term-split-bar {
-  display: none;
 }
 
 .file-tab .tab-icon {

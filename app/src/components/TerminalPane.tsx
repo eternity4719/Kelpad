@@ -1,11 +1,12 @@
 // 中间:终端标签页。「+」开默认终端,旁边的小箭头选别的(PowerShell 7 / 命令提示符 / Git Bash)。
 // 设置成「和终端同一排标签」时,打开的文件也排在这里(终端标签后面),点了中间显示代码
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ChevronDown, Columns2, FileCode2, Plus, SquareTerminal, X } from "lucide-react";
 import type { ShellInfo } from "../lib/api";
 import type { MovedTerminal } from "../lib/termRegistry";
 import { t } from "../lib/i18n";
-import { useClickOutside, useDragSort, type DragSort } from "../hooks/ui";
+import { useDragSort, useTabBar, type DragSort } from "../hooks/ui";
+import { ContextMenu } from "./ContextMenu";
 import { Splitter } from "./Splitter";
 
 export type TermTab = {
@@ -72,16 +73,18 @@ export function TerminalPane(props: Props) {
   const dragBase = useRef(0);
   /** 显示文件时终端标签都不算「当前」 */
   const termShown = shownFile === null;
-  const [menu, setMenu] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
+  /** 终端类型菜单弹在哪(小箭头按钮的左下角),null = 没开 */
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  /** 按下小箭头时菜单是不是开着:按下那一刻菜单就自己收了,不记的话点第二下又弹出来 */
+  const menuWasOpen = useRef(false);
+  const closeMenu = useCallback(() => setMenu(null), []);
   const termSort = useDragSort("x", props.onMoveTab);
   const fileSort = useDragSort("x", (from, to) => props.onMoveFile?.(from, to));
-
-  useClickOutside(menuRef, menu, () => setMenu(false));
+  const bar = useTabBar(shownFile ?? `${activeId}/${splitId}/${focusedId}`);
 
   return (
     <div className="terminal-pane">
-      <div className={`tabs term-tabs${termShown && splitId !== null ? " split" : ""}`}>
+      <div className={`tabs term-tabs${termShown && splitId !== null ? " split" : ""}`} {...bar}>
         {/* 终端标签、文件标签各自拖动排序,不混在一起 */}
         <div className="tab-group" ref={termSort.list}>
           {tabs.map((tab, i) => (
@@ -123,11 +126,20 @@ export function TerminalPane(props: Props) {
             />
           ))}
         </div>
-        <div className="new-term" ref={menuRef}>
+        <div className="new-term">
           <button className="icon-btn" title={t("新开终端 (Ctrl+Shift+T)")} onClick={() => onNew()}>
             <Plus size={15} />
           </button>
-          <button className="icon-btn narrow" title={t("选择终端类型")} onClick={() => setMenu((m) => !m)}>
+          <button
+            className="icon-btn narrow"
+            title={t("选择终端类型")}
+            onPointerDown={() => (menuWasOpen.current = menu !== null)}
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setMenu(menuWasOpen.current ? null : { x: r.left, y: r.bottom + 4 });
+              menuWasOpen.current = false;
+            }}
+          >
             <ChevronDown size={13} />
           </button>
           <button
@@ -137,24 +149,16 @@ export function TerminalPane(props: Props) {
           >
             <Columns2 size={14} />
           </button>
-          {menu && (
-            <div className="dropdown">
-              {shells.map((s) => (
-                <div
-                  key={s.id}
-                  className="dropdown-item"
-                  onClick={() => {
-                    setMenu(false);
-                    onNew(s.id);
-                  }}
-                >
-                  {t(s.label)}
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       </div>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={closeMenu}
+          items={shells.map((s) => ({ label: t(s.label), icon: <SquareTerminal size={14} />, onClick: () => onNew(s.id) }))}
+        />
+      )}
       <div
         className={`terminal-body${splitId !== null ? " split" : ""}`}
         style={{ "--split": `${splitRatio * 100}%` } as React.CSSProperties}

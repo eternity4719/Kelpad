@@ -59,12 +59,19 @@ let current: Appearance = EMPTY;
 
 const zoomOf = (a: Appearance) => (a.uiSize ?? DEFAULTS.uiSize) / DEFAULTS.uiSize;
 
+/**
+ * 鼠标坐标、getBoundingClientRect 量出来的像素换成写样式用的像素。网页版的整页放大是 CSS zoom,样式里的像素会再乘一遍倍数,
+ * 直接拿量出来的值去定位会偏;桌面版是 WebView 自己的缩放,两边一致,原样返回
+ */
+export const cssPx = (px: number) => (IS_TAURI ? px : px / zoomOf(current));
+
 /** 终端用的字体、字号、粗细(xterm 用 Canvas 画字,读不了 CSS 变量,要直接给) */
 export function terminalFont(): { family: string; size: number; weight: number; boldWeight: number; grayscale: boolean } {
   const weight = current.termWeight ?? DEFAULTS.weight;
   return {
     family: stack(current.termFont, CODE_STACK),
-    size: (current.termSize ?? DEFAULTS.termSize) / zoomOf(current),
+    // 桌面版整个 WebView 一起放大,除回去才是设的字号;网页版的终端用 --ui-zoom 抵消了放大(见 .terminal-xterm),不用除
+    size: (current.termSize ?? DEFAULTS.termSize) / (IS_TAURI ? zoomOf(current) : 1),
     weight,
     // 程序要的粗体再粗三档,常规是 400 时就是 700
     boldWeight: Math.min(900, weight + 300),
@@ -88,7 +95,10 @@ export function applyAppearance(a: Appearance) {
   root.setProperty("--code-weight", String(a.codeWeight ?? DEFAULTS.weight));
   // 网页版没有窗口缩放,用 CSS zoom 整页放大(效果一样)
   if (IS_TAURI) void getCurrentWebview().setZoom(zoom);
-  else document.documentElement.style.setProperty("zoom", String(zoom));
+  else {
+    root.setProperty("zoom", String(zoom));
+    root.setProperty("--ui-zoom", String(zoom));
+  }
   // 代码区、终端要重新量尺寸
   window.dispatchEvent(new Event(APPEARANCE_EVENT));
 }
