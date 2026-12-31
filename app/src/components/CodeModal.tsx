@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { Code2, Eye } from "lucide-react";
 import { baseName, relativePath } from "../lib/api";
+import type { CodeNav } from "../lib/symbols";
 import { CodeView, type FileInfo, type Jump } from "./CodeView";
 import { isMarkdown } from "./MarkdownView";
 import { isHtml } from "./HtmlView";
@@ -31,6 +32,7 @@ type Props = {
   onOpenFile: (path: string) => void;
   onHide: () => void;
   onInfo: (info: FileInfo | null) => void;
+  nav: CodeNav;
 };
 
 export function CodeModal(p: Props) {
@@ -118,6 +120,7 @@ export function CodeModal(p: Props) {
             preview={previewing(path)}
             onOpenFile={p.onOpenFile}
             onInfo={p.onInfo}
+            nav={p.nav}
           />
           ),
         )}

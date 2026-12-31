@@ -8,6 +8,7 @@ import { fileMtime, formatSize, readFile, type FileContent } from "../lib/api";
 import { editorTheme } from "../lib/editorTheme";
 import { languageFor } from "../lib/languages";
 import { cmPhrases, phraseSlot, relocalize } from "../lib/phrases";
+import { codeNav, type CodeNav } from "../lib/symbols";
 import { APPEARANCE_EVENT } from "../lib/appearance";
 import { LANG_EVENT, t } from "../lib/i18n";
 import { MarkdownView } from "./MarkdownView";
@@ -24,13 +25,17 @@ type Props = {
   jump: Jump | undefined;
   /** Markdown 文件显示渲染后的预览(编辑器留着,只是藏起来) */
   preview: boolean;
+  /** 右键菜单、跳到定义、返回上一处 */
+  nav: CodeNav;
   onOpenFile: (path: string) => void;
   onInfo: (info: FileInfo) => void;
 };
 
 const POLL_MS = 1500;
 
-export function CodeView({ root, path, name, visible, jump, preview, onOpenFile, onInfo }: Props) {
+export function CodeView({ root, path, name, visible, jump, preview, nav, onOpenFile, onInfo }: Props) {
+  const navRef = useRef(nav);
+  navRef.current = nav;
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const mtime = useRef(0);
@@ -103,6 +108,7 @@ export function CodeView({ root, path, name, visible, jump, preview, onOpenFile,
       state: EditorState.create({
         doc: content.text,
         extensions: [
+          codeNav(path, () => navRef.current),
           basicSetup,
           EditorState.readOnly.of(true),
           phrases.current.of(cmPhrases()),

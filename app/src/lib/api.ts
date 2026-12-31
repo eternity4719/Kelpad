@@ -1,5 +1,6 @@
 // 和后端打交道的薄封装,命令名和参数与 core/src/commands.rs 的命令表一一对应
 import { call, desktop, IS_TAURI, PREVIEW_PORT, SEP, WINDOW_LABEL } from "./ipc";
+import type { CodeSymbol } from "./symbols";
 export { ptySpawn, ptyWrite, ptyResize, ptyKill, ptyDetach, ptyAttach, type PtyEvent } from "./ipc";
 
 export type Entry = { name: string; path: string; dir: boolean };
@@ -16,6 +17,13 @@ export const readFile = (path: string) => call<FileContent>("read_file", { path 
 export const fileMtime = (path: string) => call<number | null>("file_mtime", { path });
 export const pathIsDir = (path: string) => call<boolean>("path_is_dir", { path });
 export const listFiles = (root: string) => call<string[]>("list_files", { root });
+
+/** 命中的一行:行从 1 数,列和长度按 UTF-16(和编辑器一致) */
+export type Hit = { path: string; line: number; col: number; len: number; text: string };
+
+/** 找这个名字的定义(按写法认,不是语言服务);点的就是定义本身、这种语言认不了时是空的 */
+export const findDefinitions = (root: string, { path, name, line, col }: CodeSymbol) =>
+  call<Hit[]>("find_definitions", { root, path, name, line, col });
 
 export const listShells = () => call<ShellInfo[]>("list_shells");
 

@@ -2,6 +2,7 @@
 //! 要推给界面的东西(MCP 调用、终端输出)走调用方给的回调。
 
 pub mod commands;
+pub mod definitions;
 pub mod files;
 pub mod http;
 pub mod git;

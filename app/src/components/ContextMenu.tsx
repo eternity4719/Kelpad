@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cssPx } from "../lib/appearance";
 
-export type MenuItem = { label: string; icon?: React.ReactNode; onClick: () => void } | "separator";
+export type MenuItem = { label: string; icon?: React.ReactNode; /** 右边灰字写的快捷键 */ hint?: string; onClick: () => void } | "separator";
 
 type Props = { x: number; y: number; items: MenuItem[]; onClose: () => void };
 
@@ -52,6 +52,7 @@ export function ContextMenu({ x, y, items, onClose }: Props) {
           >
             <span className="menu-icon">{item.icon}</span>
             {item.label}
+            {item.hint && <span className="menu-hint">{item.hint}</span>}
           </div>
         ),
       )}

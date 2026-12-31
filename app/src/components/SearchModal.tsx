@@ -2,14 +2,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CaseSensitive, Loader2, Regex } from "lucide-react";
 import { call } from "../lib/ipc";
-import { lastSep } from "../lib/api";
+import { lastSep, type Hit } from "../lib/api";
 import { Modal } from "./Modal";
 import { t } from "../lib/i18n";
 
-type Hit = { path: string; line: number; col: number; len: number; text: string };
-
 /** 一行结果:去掉行首缩进,命中的那段标亮;命中太靠后就从命中前一点开始显示 */
-function HitText({ h }: { h: Hit }) {
+export function HitText({ h }: { h: Hit }) {
   const indent = h.text.length - h.text.trimStart().length;
   let from = indent;
   if (h.col - from > 60) from = h.col - 30;

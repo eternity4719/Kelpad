@@ -2,6 +2,7 @@
 
 一个窗口管所有项目的轻量代码工作台:多标签终端(可分屏)+ 目录树 + 高亮看代码 + Git 面板 + HTML 预览 + 快速打开 / 全项目搜索。
 **没有语言服务**(2026-12-13 用户定:「没什么卵用还吃性能,正常编译就能看出来错误」,整个删了),别再加回来。
+跳到定义(2026-12-31 按 issue #1 加)不靠它:`core/src/definitions.rs` 按名字用正则现找,见「结构」。
 Tauri 2(Rust 后端)+ React 19 + TypeScript。桌面版有 Windows 和 macOS(2026-12-13 加,dmg 通用版,只做本地签名、没公证);
 另有网页版(Docker,Linux),同一套界面和内核。
 公开仓库,放 GitHub(`eternity4719/Kelpad`)。
@@ -86,6 +87,11 @@ tabs 时 `CodeModal` 以 `inline` 嵌进终端区域,中间显示文件还是终
 - `pty.rs`:伪终端。shell 只认白名单 id(`list_shells`;Windows 上 pwsh/powershell/cmd/Git Bash,Linux 上 bash/zsh/fish/sh 里装了的),前端不能传任意程序路径;
   启动时去掉 `NO_COLOR`(从 Claude Code 里启动会带上它,终端全变黑白)。
 - `files.rs`:只读,不写项目文件。编码按 BOM → UTF-8 → GBK 认;`list_files` / `search_text` 用 `ignore` 按 .gitignore 遍历。
+- `definitions.rs`:跳到定义。每种语言一张规则表(`rules()`:作用域 + 正则,`{n}` 是名字),缩进判断作用域和「是不是类型的成员」;
+  本文件先找最近的局部变量 / 参数,再找成员,最后全项目(JVM 几种语言一起搜),点号前面的名字和类型名 / 文件名对得上的优先。
+  点的就是定义本身时返回空,界面改成全项目搜这个名字。改规则跑 `cargo test -p kelpad-core definitions`,再拿真实项目随机抽名字看跳得对不对。
+  界面:`lib/symbols.ts`(认点中的名字、Ctrl+点击 / F12 / 右键 / Alt+←)、App 里「代码里跳转」那节、`DefinitionsModal`(几处时选)。
+  代码区的右键菜单挂在 App 最外层:弹窗背景有 `backdrop-filter`,在它里面 `position: fixed` 会按弹窗定位。
 - `git.rs`:全部调本机 `git`,查状态带 `--no-optional-locks`(不和终端里的 git 抢锁);拉取只 `--ff-only`,推送从不强推。
   推送/拉取/抓取按 `settings.json` 的 `gitRemoteArgs` 给命中的远端加参数(用户本机给 Codeup 配了 DPAPI 凭据助手,见全局规则)。
 - `proc.rs`:起子进程一律 `hidden()`(不弹黑框、`.cmd` 经 cmd.exe);启动时 `contain_children()` 把自己放进

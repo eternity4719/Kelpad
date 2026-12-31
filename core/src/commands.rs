@@ -6,7 +6,7 @@
 use crate::mcp::Mcp;
 use crate::preview::{self, Previews};
 use crate::windows::Windows;
-use crate::{Emit, files, git, i18n, settings};
+use crate::{Emit, definitions, files, git, i18n, settings};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -53,6 +53,8 @@ impl Core {
             "path_is_dir" => ok(files::is_dir(&a.s("path")?)),
             "list_files" => ok(files::list_files(&a.s("root")?)),
             "search_text" => ok(files::search_text(&a.s("root")?, &a.s("query")?, a.get("regex")?, a.get("caseSensitive")?)?),
+            // 跳到定义:按名字认定义写法,不是语言服务
+            "find_definitions" => ok(definitions::find(&a.s("root")?, &a.s("path")?, &a.s("name")?, a.get("line")?, a.get("col")?)),
 
             "git_status" => ok(git::status(&a.s("root")?)?),
             "git_versions" => {

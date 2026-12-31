@@ -50,7 +50,7 @@ pub enum FileContent {
 }
 
 /// 遵守 .gitignore 的遍历器;隐藏文件照样进(.github、.claude 这类常要搜),只跳过 .git
-fn walker(root: &str) -> ignore::WalkBuilder {
+pub fn walker(root: &str) -> ignore::WalkBuilder {
     let mut b = ignore::WalkBuilder::new(root);
     b.hidden(false).git_global(false).require_git(false).filter_entry(|e| e.file_name() != ".git");
     b

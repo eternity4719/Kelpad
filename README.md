@@ -75,6 +75,8 @@ Kelpad 把终端、目录、代码、Git 放进**同一个窗口**,而且**主�
 - 图片直接显示(png、jpg、svg……),点一下在「放得下」和「原始大小」之间切
 - 30 多种语言高亮:Kotlin、Java、Rust、TypeScript、Python、Go、YAML、TOML、PowerShell……
 - 行号、折叠、<kbd>Ctrl</kbd>+<kbd>F</kbd> 搜索
+- 跳到定义:右键选「跳到定义」,或者 <kbd>Ctrl</kbd>+点击、<kbd>F12</kbd>;同名的有几处就列出来选,<kbd>Alt</kbd>+<kbd>←</kbd> 返回。
+  不用装语言服务、不占后台:点的时候按名字现找,支持 Kotlin、Java、TypeScript、Rust、Go、Python、C / C++、C# 等;依赖库里的找不到,会改成全项目搜索这个名字
 - 文件被外面改了(AI 写代码、切分支)自动重读,滚动位置不丢
 - 认 UTF-8、UTF-16 和 GBK(老 `.bat` 脚本不乱码)
 
@@ -229,6 +231,8 @@ macOS 版把下面的 <kbd>Ctrl</kbd> 都换成 <kbd>Cmd</kbd>,<kbd>Ctrl</kbd> �
 | <kbd>Ctrl</kbd> + <kbd>K</kbd> 再 <kbd>Ctrl</kbd> + <kbd>T</kbd> | 选主题(上下键预览) |
 | <kbd>Ctrl</kbd> + <kbd>W</kbd> | 代码窗里:关闭当前文件(代码窗没开时留给终端) |
 | <kbd>Ctrl</kbd> + <kbd>F</kbd> | 在代码里搜索;焦点在终端时在终端输出里找 |
+| <kbd>Ctrl</kbd> + 点击 / <kbd>F12</kbd> | 在代码里:跳到定义 |
+| <kbd>Alt</kbd> + <kbd>←</kbd> | 在代码里:跳过之后返回上一处 |
 | <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | 在提交信息框里:提交 |
 | <kbd>Esc</kbd> | 关掉弹窗 |
 | <kbd>Ctrl</kbd> + <kbd>C</kbd> | 终端里有选中文字时复制,没选中照常中断程序 |
@@ -299,6 +303,7 @@ core/src/                  内核(桌面版和网页版共用,Windows、macOS、
 ├─ pty.rs                  伪终端
 ├─ git.rs                  Git 操作
 ├─ files.rs                列目录、读文件、文件列表、全项目搜索
+├─ definitions.rs          跳到定义(按各语言的定义写法现找)
 ├─ preview.rs              HTML 预览的小服务(项目文件夹当网站根目录)
 ├─ proc.rs                 起子进程(不弹黑框、结束时连子进程一起收)
 ├─ settings.rs             settings.json、本机字体列表

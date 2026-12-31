@@ -76,6 +76,8 @@ and everything you only glance at (code, diffs, commit details, search results) 
 - Images (png, jpg, svg…) are shown as images; click to switch between fit and actual size
 - Highlighting for 30+ languages: Kotlin, Java, Rust, TypeScript, Python, Go, YAML, TOML, PowerShell…
 - Line numbers, folding, <kbd>Ctrl</kbd>+<kbd>F</kbd> search
+- Go to definition: right-click → "Go to definition", or <kbd>Ctrl</kbd>+click, or <kbd>F12</kbd>; if several share the name you pick from a list, and <kbd>Alt</kbd>+<kbd>←</kbd> goes back.
+  No language server and nothing in the background: it looks the name up when you click. Works for Kotlin, Java, TypeScript, Rust, Go, Python, C / C++, C# and more; names from libraries fall back to a project search
 - Files changed outside (by an AI tool or a branch switch) reload automatically without losing the scroll position
 - Reads UTF-8, UTF-16 and GBK
 
@@ -234,6 +236,8 @@ The web version uses <kbd>Ctrl</kbd> in every browser, Mac included: <kbd>Cmd</k
 | <kbd>Ctrl</kbd> + <kbd>K</kbd> then <kbd>Ctrl</kbd> + <kbd>T</kbd> | Choose a theme (arrow keys preview) |
 | <kbd>Ctrl</kbd> + <kbd>W</kbd> | In the code popup: close the current file (otherwise left to the terminal) |
 | <kbd>Ctrl</kbd> + <kbd>F</kbd> | Find in the code; in a terminal, find in its output |
+| <kbd>Ctrl</kbd> + click / <kbd>F12</kbd> | In the code: go to definition |
+| <kbd>Alt</kbd> + <kbd>←</kbd> | In the code: go back after a jump |
 | <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | In the commit message box: commit |
 | <kbd>Esc</kbd> | Close the popup |
 | <kbd>Ctrl</kbd> + <kbd>C</kbd> | In the terminal: copy if text is selected, otherwise interrupt as usual |
@@ -305,6 +309,7 @@ core/src/                  core shared by the desktop and web versions (builds o
 ├─ pty.rs                  pseudo-terminal
 ├─ git.rs                  Git operations
 ├─ files.rs                directory listing, file reading, file list, project search
+├─ definitions.rs          go to definition (matches how each language writes definitions)
 ├─ preview.rs              the small HTML preview server (project folder as the site root)
 ├─ proc.rs                 child processes (no console flashes, cleaned up together with Kelpad)
 ├─ settings.rs             settings.json, installed fonts

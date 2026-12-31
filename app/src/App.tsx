@@ -6,6 +6,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   baseName,
+  findDefinitions,
   lastSep,
   listShells,
   openWindow,
@@ -18,12 +19,14 @@ import {
   takeHandoff,
   windowSync,
   type Entry,
+  type Hit,
   type ShellInfo,
 } from "./lib/api";
-import { IS_MAC_APP, IS_TAURI, listen, modKey, setWindowTitle, WINDOW_LABEL } from "./lib/ipc";
+import type { CodeMenu, CodeSymbol, Place } from "./lib/symbols";
+import { IS_MAC_APP, IS_TAURI, keyLabel, listen, modKey, setWindowTitle, WINDOW_LABEL } from "./lib/ipc";
 import { FolderPicker } from "./components/FolderPicker";
-import { AppWindow, Copy, FileText, FolderOpen, SquareTerminal, X } from "lucide-react";
-import { ContextMenu } from "./components/ContextMenu";
+import { AppWindow, ArrowLeft, Copy, CornerDownRight, FileText, FolderOpen, Search, SquareTerminal, X } from "lucide-react";
+import { ContextMenu, type MenuItem } from "./components/ContextMenu";
 import { absPath, gitDiscard, gitStage, gitUnstage, type Change } from "./lib/git";
 import { emptyView, persistSoon, readPersisted, type Persisted, type Project, type ProjectView } from "./lib/state";
 import { cancelMove, detachForMove } from "./lib/termRegistry";
@@ -42,6 +45,7 @@ import { useToasts } from "./hooks/useToasts";
 import { moveItem } from "./hooks/ui";
 import type { FileInfo, Jump } from "./components/CodeView";
 import { CodeModal } from "./components/CodeModal";
+import { DefinitionsModal } from "./components/DefinitionsModal";
 import { FileTree } from "./components/FileTree";
 import { BranchModal } from "./components/git/BranchModal";
 import { CommitModal } from "./components/git/CommitModal";
@@ -66,13 +70,18 @@ type ModalState =
   | { kind: "branches" }
   | { kind: "remotes" }
   | { kind: "quickOpen" }
-  | { kind: "search" }
+  /** from:从代码里点过来的(在搜那个名字),选了结果后能返回、关掉回到代码窗 */
+  | { kind: "search"; query?: string; from?: Place }
+  | { kind: "definitions"; symbol: CodeSymbol; hits: Hit[] }
   | { kind: "settings" }
   /** back:从设置里点进来的,选完回到设置 */
   | { kind: "theme"; back?: "settings" }
   | { kind: "folderPicker" }
   | { kind: "confirm"; title: string; message: React.ReactNode; confirmText: string; onConfirm: () => void }
   | null;
+
+/** 代码里跳转最多记多少处能返回的 */
+const MAX_TRAIL = 50;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -361,6 +370,12 @@ export function App() {
     [openFile],
   );
 
+  /** 代码里跳走之前在哪(按项目分开,Alt+← 一处处退回去) */
+  const trail = useRef(new Map<string, Place[]>());
+  /** 又点了别的名字,前面那次找定义的结果就不要了 */
+  const gotoSeq = useRef(0);
+  const [codeMenu, setCodeMenu] = useState<CodeMenu | null>(null);
+
   const openRel = useCallback((rel: string) => root && openFile(absPath(root, rel)), [root, openFile]);
 
   // AI 经 MCP 操作 Kelpad:开项目、开终端、读屏幕(工具定义在 core/src/mcp.rs)
@@ -565,6 +580,71 @@ export function App() {
   };
   const toastError = (title: string, detail: string) => toast("error", title, detail);
 
+  // ---------- 代码里跳转 ----------
+
+  /** 从代码里打开的弹窗(定义列表、搜名字)关掉:回到代码窗,不是回终端 */
+  const backToCode = () => (tabsMode ? closeModal() : setModal({ kind: "code" }));
+
+  const jumpFrom = (from: Place, to: Place) => {
+    if (!project) return;
+    trail.current.set(project.id, [...(trail.current.get(project.id) ?? []), from].slice(-MAX_TRAIL));
+    if (modal && modal.kind !== "code") closeModal();
+    openAt(to.path, to.line, to.col);
+  };
+
+  const goBack = () => {
+    const last = project && trail.current.get(project.id)?.pop();
+    if (last) openAt(last.path, last.line, last.col);
+  };
+
+  const searchName = (query: string, from: Place) => setModal({ kind: "search", query, from });
+
+  /** 一处直接跳,几处列出来选,一处都没有(点的就是定义、库里的、认不了的语言)改成全项目搜这个名字 */
+  const gotoDefinition = async (symbol: CodeSymbol) => {
+    if (!project) return;
+    const seq = ++gotoSeq.current;
+    try {
+      const hits = await findDefinitions(project.path, symbol);
+      // 等的时候又点了别的、切了项目、关了代码窗:不跳
+      const inCode = tabsModeRef.current ? shownFileRef.current !== null && !modalRef.current : modalRef.current?.kind === "code";
+      if (seq !== gotoSeq.current || stRef.current?.activeId !== project.id || !inCode) return;
+      if (hits.length === 1) return jumpFrom(symbol, hits[0]);
+      if (hits.length > 1) return setModal({ kind: "definitions", symbol, hits });
+      // 全项目搜索至少要两个字
+      if (symbol.name.length < 2) return toast("info", t("没找到「{name}」的定义", { name: symbol.name }));
+      searchName(symbol.name, symbol);
+    } catch (e) {
+      toastError(t("找定义失败"), String(e));
+    }
+  };
+
+  const codeMenuItems = ({ symbol, selected }: CodeMenu): MenuItem[] => {
+    const items: MenuItem[] = [];
+    if (symbol) {
+      items.push({ label: t("跳到定义"), hint: "F12", icon: <CornerDownRight size={14} />, onClick: () => void gotoDefinition(symbol) });
+      const { name } = symbol;
+      if (name.length >= 2) {
+        const short = name.length > 30 ? `${name.slice(0, 30)}…` : name;
+        items.push({ label: t("全项目搜索「{name}」", { name: short }), icon: <Search size={14} />, onClick: () => searchName(name, symbol) });
+      }
+    }
+    if (project && trail.current.get(project.id)?.length) {
+      items.push({ label: t("返回上一处"), hint: "Alt+←", icon: <ArrowLeft size={14} />, onClick: goBack });
+    }
+    if (selected) {
+      if (items.length > 0) items.push("separator");
+      items.push({ label: t("复制"), hint: keyLabel("Ctrl+C"), icon: <Copy size={14} />, onClick: () => void navigator.clipboard.writeText(selected) });
+    }
+    return items;
+  };
+
+  const codeNav = {
+    onGoto: (s: CodeSymbol) => void gotoDefinition(s),
+    onBack: goBack,
+    // 点在空白处、又没有能返回的:没东西可列就不弹
+    onMenu: (m: CodeMenu) => setCodeMenu(codeMenuItems(m).length > 0 ? m : null),
+  };
+
   /** 代码窗:弹窗模式挂在最外层,「和终端同一排标签」时嵌在终端区域里 */
   const codeArea = (inline: boolean) =>
     project && (
@@ -582,6 +662,7 @@ export function App() {
         onOpenFile={openFile}
         onHide={closeModal}
         onInfo={setFileInfo}
+        nav={codeNav}
       />
     );
 
@@ -796,12 +877,23 @@ export function App() {
       {project && modal?.kind === "search" && (
         <SearchModal
           root={project.path}
-          initial=""
+          initial={modal.query ?? ""}
           onOpen={(rel, line, col) => {
+            const path = absPath(project.path, rel);
+            if (modal.from) return jumpFrom(modal.from, { path, line, col });
             closeModal();
-            openAt(absPath(project.path, rel), line, col);
+            openAt(path, line, col);
           }}
-          onClose={closeModal}
+          onClose={modal.from ? backToCode : closeModal}
+        />
+      )}
+      {project && modal?.kind === "definitions" && (
+        <DefinitionsModal
+          root={project.path}
+          name={modal.symbol.name}
+          hits={modal.hits}
+          onOpen={(h) => jumpFrom(modal.symbol, h)}
+          onClose={backToCode}
         />
       )}
       {modal?.kind === "folderPicker" && (
@@ -858,6 +950,7 @@ export function App() {
           ]}
         />
       )}
+      {codeMenu && <ContextMenu x={codeMenu.x} y={codeMenu.y} onClose={() => setCodeMenu(null)} items={codeMenuItems(codeMenu)} />}
       {project && treeMenu && (
         <ContextMenu
           x={treeMenu.x}

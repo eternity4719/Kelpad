@@ -120,6 +120,14 @@ const EN: Record<string, string> = {
   "正则表达式": "Regular expression",
   "没找到": "No results",
 
+  // 代码里右键、跳到定义
+  "跳到定义": "Go to definition",
+  "返回上一处": "Go back",
+  "全项目搜索「{name}」": "Search project for \"{name}\"",
+  "找定义失败": "Go to definition failed",
+  "没找到「{name}」的定义": "No definition found for \"{name}\"",
+  "「{name}」有 {n} 处定义": "{n} definitions of \"{name}\"",
+
   // 终端
   "新开终端 (Ctrl+Shift+T)": "New terminal (Ctrl+Shift+T)",
   "选择终端类型": "Choose terminal type",
